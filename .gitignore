@@ -1,0 +1,15 @@
+.idea/
+*.iml
+__pycache__/
+*.pyc
+.DS_Store
+dist/
+out/
+build/
+*.log
+*.hprof
+hs_err_pid*
+.env
+*.pem
+*.p12
+*.key

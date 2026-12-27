@@ -1,0 +1,10 @@
+<idea-plugin>
+    <id>dev.codediffinbox.tests</id>
+    <name>Code Diff Inbox Sandbox Tests</name>
+    <version>1</version>
+    <vendor>Code Diff Inbox</vendor>
+    <depends>dev.codediffinbox</depends>
+    <extensions defaultExtensionNs="com.intellij">
+        <postStartupActivity implementation="dev.codediffinbox.probe.IdeProbe"/>
+    </extensions>
+</idea-plugin>

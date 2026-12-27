@@ -1,0 +1,61 @@
+<idea-plugin>
+    <id>dev.codediffinbox</id>
+    <name>Code Diff Inbox</name>
+    <version>1.0.0</version>
+    <vendor>Code Diff Inbox Contributors</vendor>
+    <idea-version since-build="263.9005.84" until-build="263.*"/>
+    <description><![CDATA[
+        <p>Review code from multiple AI agents across Git worktrees in one IntelliJ IDEA window.
+        Each read-only diff stays on its snapshot until you refresh it.</p>
+        <ul>
+          <li>Compare a branch with its merge base, including commits you already pushed.</li>
+          <li>Include saved changes, staged edits and new files that Git does not ignore.</li>
+          <li>Open another worktree without switching branches or adding it to the project.</li>
+          <li>Mark files as reviewed, filter to the remaining files and resume where you stopped reading.</li>
+        </ul>
+        <p>Start from Tools or search for Code Diff Inbox in Find Action.
+        The default base is origin/master, with local master as a fallback.
+        Choose a different base in Settings | Tools | Code Diff Inbox.</p>
+        <p>Requires Git 2.45 or later. Works locally without an AI account or a network connection.
+        Free download under the MITNC-1.0 source-available license. See META-INF/LICENSE in the plugin JAR.</p>
+        <p>在一个 IDEA 窗口里集中审查多个 AI 助手在不同 Git 工作树中的改动。
+        可查看已提交变更，也可包含磁盘上的本地改动。逐个标记已审文件，筛选剩余文件。
+        后台继续写代码或提交时，当前只读快照和阅读位置保持不变，手动刷新才更新。</p>
+        <p>从「工具」菜单打开 Code Diff Inbox。需要本地 Git 2.45 或更高版本。
+        免费提供，采用 MITNC-1.0 源码可用许可。</p>
+    ]]></description>
+    <change-notes><![CDATA[
+        <p>Version 1.0.0 adds read-only committed and disk diffs, a worktree chooser,
+        review marks and saved reading positions. The interface supports English and Simplified Chinese.</p>
+    ]]></change-notes>
+    <depends>com.intellij.modules.platform</depends>
+    <depends>com.intellij.modules.lang</depends>
+    <depends>com.intellij.platform.vcs</depends>
+    <resource-bundle>messages.CodeDiffInboxBundle</resource-bundle>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <fileEditorProvider implementation="dev.codediffinbox.ui.ReviewProvider"/>
+        <applicationConfigurable id="dev.codediffinbox.settings" parentId="tools"
+            displayName="Code Diff Inbox" instance="dev.codediffinbox.ui.ReviewSettings"/>
+        <notificationGroup id="dev.codediffinbox" displayType="BALLOON"/>
+    </extensions>
+    <actions>
+        <action id="dev.codediffinbox.Committed" class="dev.codediffinbox.ui.CommittedAction" icon="/icons/codeDiffInbox.svg">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+            <keyboard-shortcut keymap="$default" first-keystroke="control alt shift R" second-keystroke="D"/>
+            <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="control alt meta D" replace-all="true"/>
+        </action>
+        <action id="dev.codediffinbox.Disk" class="dev.codediffinbox.ui.DiskAction" icon="/icons/codeDiffInbox.svg">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+            <keyboard-shortcut keymap="$default" first-keystroke="control alt shift R" second-keystroke="S"/>
+            <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="control alt meta S" replace-all="true"/>
+        </action>
+        <action id="dev.codediffinbox.Worktrees" class="dev.codediffinbox.ui.WorktreesAction" icon="/icons/codeDiffInbox.svg">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+            <keyboard-shortcut keymap="$default" first-keystroke="control alt shift R" second-keystroke="W"/>
+            <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="control alt meta W" replace-all="true"/>
+        </action>
+        <action id="dev.codediffinbox.ToggleReviewed" class="dev.codediffinbox.ui.ToggleReviewedAction"
+            icon="AllIcons.Actions.Checked"/>
+    </actions>
+</idea-plugin>

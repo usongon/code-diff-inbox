@@ -1,0 +1,1 @@
+"""Isolated IDE integration tests."""

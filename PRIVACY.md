@@ -1,0 +1,27 @@
+# Code Diff Inbox · Privacy and data handling
+
+Code Diff Inbox 1.0.0 operates locally. It reads changes from Git regardless of who or what wrote them. It does not connect to coding agents, request model credentials or query agent chat histories. Any chat transcript saved in the working tree is handled like other files. The plugin has no account, telemetry client, analytics service, server or update endpoint. It does not send source files, paths, branch names, diffs or reading data to the publisher. IDE updates, operating system services and unrelated plugins have their own behavior.
+
+## What the plugin reads
+
+On an explicit review action the plugin resolves the selected repository, reads local Git metadata and objects, and lists linked worktrees when requested. Disk mode inspects saved files and selected system, global and repository Git settings for ignore rules, case sensitivity, executable bits, symbolic links and line endings. It does not save unsaved documents or open linked worktrees as projects.
+
+When you explicitly choose a copy action, the selected text or relative path goes to the system clipboard. The plugin invokes a local Git executable using fixed argument lists. It excludes optional index locks, lazy object fetching, hooks, external diff tools, text conversion and automatic maintenance. It never asks Git to compute a filtered worktree diff. It reads the real index directly and points Git processes at an unused index path. This avoids the shared-index timestamp update that can accompany otherwise read-only split-index commands.
+
+## What persists
+
+The plugin keeps its own preferences in `options/codeDiffInboxProgress.xml` under the IDE configuration directory. Settings roaming and export are disabled for this component. The stored information can include the configured base ref, file-list mode, hashed session and worktree identifiers, fixed commit IDs, relative file paths, diff layout, line and pixel offsets, folding positions and truncated hashes of nearby lines. Explicit review marks store hashes of the relative path, change type, file modes and Git or snapshot object IDs. They do not store a copy of the diff. Relative paths and ref names can reveal project structure. Hashes are matching aids and do not provide encryption.
+
+On disk the history is limited to 24 recent review sessions, 24 recent file positions and up to 2,048 manual marks per session, and 32 worktree selections. An open tab can retain up to 256 recent file positions in memory. Review text and unsaved editor buffers are excluded from the progress file. Working-file snapshots are held in process memory and released on close or replacement. The 32 MiB shared budget accounts for retained raw working-file bytes. It excludes IDE editors, syntax highlighting, Git output and temporary comparison structures.
+
+In **Settings → Tools → Code Diff Inbox**, select **Clear review history for all projects on Apply** and apply the change to erase saved positions, review marks and worktree choices. Reset or cancel before applying to leave the records intact. The base ref and file-list preference stay in place. Reset the base field separately if desired. The host IDE controls when changed configuration is flushed to disk.
+
+## Scope
+
+Use trusted projects and a trusted local Git binary. The plugin does not control an independent editor, shell command, filesystem provider or another plugin. Reading files on a network-mounted filesystem can involve the filesystem provider. The read-only contract applies to the plugin's access to code, the Git index, refs and history. As with other local file readers, the operating system may update access times.
+
+## 中文摘要
+
+Code Diff Inbox 在本地读取 Git 数据，不连接 AI 助手，不查询助手的对话历史，也不索取模型密钥。若对话已另存为工作树内的文件，插件会将其与其他文件同样处理。插件无账号、遥测或业务数据上传。主动选择复制时，选中的文本或相对路径会进入系统剪贴板。仅在用户触发时查询本地 Git 和文件。磁盘快照正文只保留在内存中。插件自己的配置文件 `options/codeDiffInboxProgress.xml` 可能保存基准引用、提交号、相对路径、位置、折叠状态、用于定位的行摘要及已审变更的指纹。相对路径可能透露目录结构。该配置关闭了漫游和导出。
+
+要清除记录，进入「设置 → 工具 → Code Diff Inbox」，勾选「应用时清除所有项目的审查历史」并应用。此操作会同时清除已审标记、位置和工作树选择。如需同时清除自定义基准，请把基准字段置空并应用。宿主 IDE、系统、其他插件或网络挂载文件系统的行为由各自控制。

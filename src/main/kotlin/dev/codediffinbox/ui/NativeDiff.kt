@@ -1,0 +1,181 @@
+package dev.codediffinbox.ui
+
+import com.intellij.diff.DiffContentFactory
+import com.intellij.diff.DiffContext
+import com.intellij.diff.EditorDiffViewer
+import com.intellij.diff.requests.SimpleDiffRequest
+import com.intellij.diff.tools.fragmented.UnifiedDiffViewer
+import com.intellij.diff.tools.simple.SimpleDiffViewer
+import com.intellij.diff.tools.util.base.DiffViewerBase
+import com.intellij.diff.tools.util.base.DiffViewerListener
+import com.intellij.diff.util.DiffUserDataKeys
+import com.intellij.diff.util.Side
+import com.intellij.openapi.Disposable
+import com.intellij.openapi.actionSystem.ActionManager
+import com.intellij.openapi.actionSystem.AnAction
+import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.DefaultActionGroup
+import com.intellij.openapi.actionSystem.IdeActions
+import com.intellij.openapi.editor.EditorFactory
+import com.intellij.openapi.editor.ex.EditorEx
+import com.intellij.openapi.editor.impl.ContextMenuPopupHandler
+import com.intellij.openapi.fileTypes.FileTypeManager
+import com.intellij.openapi.fileTypes.PlainTextFileType
+import com.intellij.openapi.project.DumbAwareAction
+import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Disposer
+import dev.codediffinbox.core.Comparison
+import java.awt.KeyboardFocusManager
+import javax.swing.SwingUtilities
+
+/**
+ * 263 在每次重新显示时都会调用 rediff。不可变请求只需成功计算一次。
+ * 直接嵌入内置文本查看器，不经过外部工具选择、合并或工作区文件相关扩展。
+ */
+class NativeDiff(
+    project: Project,
+    path: String,
+    val comparison: Comparison,
+    oldTitle: String,
+    newTitle: String,
+    val split: Boolean,
+) : Disposable {
+    private val context = object : DiffContext() {
+        override fun getProject() = project
+        override fun isWindowFocused() = SwingUtilities.getWindowAncestor(component)?.isFocused == true
+        override fun isFocusedInWindow(): Boolean {
+            val owner = KeyboardFocusManager.getCurrentKeyboardFocusManager().focusOwner ?: return false
+            return SwingUtilities.isDescendingFrom(owner, component)
+        }
+
+        override fun requestFocusInWindow() {
+            viewer.preferredFocusedComponent?.requestFocusInWindow()
+        }
+    }.apply { putUserData(DiffUserDataKeys.PLACE, "CodeDiffInbox") }
+
+    private val request: SimpleDiffRequest
+    private val viewer: DiffViewerBase
+    val component get() = viewer.component
+    val editors: List<EditorEx>
+    val current get() = (viewer as EditorDiffViewer).currentEditor as? EditorEx ?: editors.last()
+    var readable = false
+        private set
+    var ready = false
+        private set
+
+    init {
+        val type = FileTypeManager.getInstance().getFileTypeByFileName(path.substringAfterLast('/'))
+            .takeUnless { it.isBinary } ?: PlainTextFileType.INSTANCE
+
+        fun content(text: String) = EditorFactory.getInstance().createDocument(text).let { document ->
+            document.setReadOnly(true)
+            DiffContentFactory.getInstance().create(null, document, type)
+        }
+        request = SimpleDiffRequest(
+            null, content(comparison.before.text), content(comparison.after.text), oldTitle, newTitle
+        ).apply {
+            putUserData(DiffUserDataKeys.FORCE_READ_ONLY, true)
+            putUserData(DiffUserDataKeys.FORCE_READ_ONLY_CONTENTS, booleanArrayOf(true, true))
+            putUserData(DiffUserDataKeys.GO_TO_SOURCE_DISABLE, true)
+            putUserData(DiffUserDataKeys.DO_NOT_IGNORE_WHITESPACES, true)
+            putUserData(DiffUserDataKeys.PREFERRED_FOCUS_SIDE, Side.RIGHT)
+        }
+        request.onAssigned(true)
+        viewer = if (split) object : SimpleDiffViewer(context, request) {
+            override fun isEditable(side: Side) = false
+            override fun createEditorPopupChangesActions() = emptyList<AnAction>()
+            override fun tryRediffSynchronously() = false
+            override fun rediff(trySync: Boolean) {
+                if (!ready) super.rediff(false)
+            }
+        } else object : UnifiedDiffViewer(context, request) {
+            override fun isEditable(side: Side, respectLock: Boolean) = false
+            override fun createEditorPopupChangesActions() = emptyList<AnAction>()
+            override fun tryRediffSynchronously() = false
+            override fun rediff(trySync: Boolean) {
+                if (!ready) super.rediff(false)
+            }
+        }
+        editors = (viewer as EditorDiffViewer).editors.map { it as EditorEx }
+    }
+
+    fun start(onReady: () -> Unit) {
+        viewer.addListener(object : DiffViewerListener() {
+            override fun onAfterRediff() {
+                if (ready) return
+                // 单栏展示文档由平台拼接，渲染完成后也锁定这份内存副本。
+                for (editor in editors) {
+                    editor.isViewer = true
+                    editor.document.setReadOnly(true)
+                }
+                ready = true
+                readable = viewer !is UnifiedDiffViewer || viewer.isContentGood
+                if (readable) onReady()
+            }
+        })
+        viewer.init()
+        for (editor in editors) {
+            editor.isViewer = true
+            editor.gutterComponentEx.setShowDefaultGutterPopup(false)
+            editor.gutterComponentEx.setGutterPopupGroup(DefaultActionGroup())
+            val manager = ActionManager.getInstance()
+            val group = DefaultActionGroup()
+            for (id in listOf(IdeActions.ACTION_COPY, IdeActions.ACTION_SELECT_ALL, IdeActions.ACTION_FIND)) {
+                manager.getAction(id)?.let { group.add(it) }
+            }
+            editor.installPopupHandler(ContextMenuPopupHandler.Simple(group))
+        }
+        // 防止没有活动文本编辑器时撤销快捷键回落到项目级命令。
+        for (id in listOf(
+            IdeActions.ACTION_UNDO, IdeActions.ACTION_REDO, IdeActions.ACTION_CUT,
+            IdeActions.ACTION_PASTE, IdeActions.ACTION_DELETE
+        )) {
+            val shortcuts = ActionManager.getInstance().getAction(id)?.shortcutSet ?: continue
+            object : DumbAwareAction() {
+                override fun actionPerformed(e: AnActionEvent) = Unit
+            }.registerCustomShortcutSet(shortcuts, component, this)
+        }
+    }
+
+    fun editor(right: Boolean) = if (right) editors.last() else editors.first()
+
+    fun source(editor: EditorEx, displayLine: Int): Pair<Boolean, Int> {
+        if (viewer !is UnifiedDiffViewer) return (editor === editors.last()) to displayLine
+        val right = viewer.transferLineFromOnesideStrict(Side.RIGHT, displayLine)
+        if (right >= 0) return true to right
+        return false to viewer.transferLineFromOneside(Side.LEFT, displayLine)
+    }
+
+    fun display(right: Boolean, line: Int): Int {
+        if (viewer !is UnifiedDiffViewer) return line
+        return viewer.transferLineToOneside(if (right) Side.RIGHT else Side.LEFT, line)
+    }
+
+    fun foldLine(right: Boolean, displayLine: Int): Int {
+        if (viewer !is UnifiedDiffViewer) return displayLine
+        return viewer.transferLineFromOneside(if (right) Side.RIGHT else Side.LEFT, displayLine)
+    }
+
+    fun changes(right: Boolean): List<IntRange> = when (viewer) {
+        is UnifiedDiffViewer -> viewer.diffChanges.orEmpty().map { it.line1 until it.line2 }
+        is SimpleDiffViewer -> viewer.diffChanges.orEmpty().map {
+            val side = if (right) Side.RIGHT else Side.LEFT
+            val start = it.getStartLine(side)
+            start until maxOf(start + 1, it.getEndLine(side))
+        }
+
+        else -> emptyList()
+    }
+
+    fun expandAll(expand: Boolean) {
+        when (viewer) {
+            is UnifiedDiffViewer -> viewer.foldingModel.expandAll(expand)
+            is SimpleDiffViewer -> viewer.foldingModel.expandAll(expand)
+        }
+    }
+
+    override fun dispose() {
+        Disposer.dispose(viewer)
+        request.onAssigned(false)
+    }
+}
