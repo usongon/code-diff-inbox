@@ -13,3 +13,14 @@ hs_err_pid*
 *.pem
 *.p12
 *.key
+
+# Local design notes and plans. Keep the published guides and screenshots in docs/.
+.superpowers/
+docs/superpowers/
+docs/design/
+docs/plans/
+docs/specs/
+/.local/
+/.private/
+DESIGN.md
+PRD.md
