@@ -6,6 +6,7 @@ import com.intellij.diff.EditorDiffViewer
 import com.intellij.diff.requests.SimpleDiffRequest
 import com.intellij.diff.tools.fragmented.UnifiedDiffViewer
 import com.intellij.diff.tools.simple.SimpleDiffViewer
+import com.intellij.diff.tools.util.DiffDataKeys
 import com.intellij.diff.tools.util.base.DiffViewerBase
 import com.intellij.diff.tools.util.base.DiffViewerListener
 import com.intellij.diff.util.DiffUserDataKeys
@@ -16,6 +17,8 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.CommonDataKeys
+import com.intellij.openapi.actionSystem.DataSink
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.editor.EditorFactory
@@ -89,6 +92,7 @@ class NativeDiff(
         }
         request.onAssigned(true)
         viewer = if (split) object : SimpleDiffViewer(context, request) {
+            override fun uiDataSnapshot(sink: DataSink) = reviewData(sink)
             override fun isEditable(side: Side) = false
             override fun createEditorPopupChangesActions() = emptyList<AnAction>()
             override fun tryRediffSynchronously() = false
@@ -96,6 +100,7 @@ class NativeDiff(
                 if (!ready) super.rediff(false)
             }
         } else object : UnifiedDiffViewer(context, request) {
+            override fun uiDataSnapshot(sink: DataSink) = reviewData(sink)
             override fun isEditable(side: Side, respectLock: Boolean) = false
             override fun createEditorPopupChangesActions() = emptyList<AnAction>()
             override fun tryRediffSynchronously() = false
@@ -104,6 +109,13 @@ class NativeDiff(
             }
         }
         editors = (viewer as EditorDiffViewer).editors.map { it as EditorEx }
+    }
+
+    // The native single-file navigation provider suppresses other NextDiff/PreviousDiff
+    // shortcuts even at the last change. The enclosing review owns navigation across files.
+    private fun reviewData(sink: DataSink) {
+        sink[CommonDataKeys.PROJECT] = context.project
+        sink[DiffDataKeys.CURRENT_EDITOR] = current
     }
 
     fun start(sourceAction: AnAction? = null, onReady: () -> Unit) {
@@ -206,7 +218,8 @@ class NativeDiff(
         is UnifiedDiffViewer -> viewer.diffChanges.orEmpty().map { it.line1 until it.line2 }
         is SimpleDiffViewer -> viewer.diffChanges.orEmpty().map {
             val side = if (right) Side.RIGHT else Side.LEFT
-            val start = it.getStartLine(side)
+            // A deletion at EOF can start one past the last caret position on the empty side.
+            val start = it.getStartLine(side).coerceAtMost(editor(right).document.lineCount - 1)
             start until maxOf(start + 1, it.getEndLine(side))
         }
 

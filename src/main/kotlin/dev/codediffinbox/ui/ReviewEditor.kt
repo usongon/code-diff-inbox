@@ -86,7 +86,6 @@ class ReviewEditor(private val project: Project, private val file: ReviewFile) :
     private var sourceJob: Job? = null
     private var pendingFile: Int? = null
     private var disposed = false
-    private var lastChange: Int? = null
     private val sourceAction = GoToSourceAction({ currentEntry()?.takeIf { pendingFile == null } }, ::openSource)
     private val diffToolbar = fileToolbar()
     private val filesToggle = createFilesToggle()
@@ -516,7 +515,6 @@ class ReviewEditor(private val project: Project, private val file: ReviewFile) :
         snapshot = page
         selection = selected
         diff = next
-        lastChange = null
         comparison.display(page, base, time)
         updateComparisonNotice()
         setHasFiles(entry != null)
@@ -549,7 +547,7 @@ class ReviewEditor(private val project: Project, private val file: ReviewFile) :
                 tracker.start(mark)
                 if (focus && root.isShowing) next.current.contentComponent.requestFocusInWindow()
                 if (landing != Landing.RESTORE || selected.nearest) {
-                    val right = mark?.right ?: true
+                    val right = if (landing == Landing.RESTORE) mark?.right ?: true else next.current === next.editors.last()
                     val target = next.display(right, mark?.line ?: 0)
                     val changes = next.changes(right).map { it.first }
                     val line = when (landing) {
@@ -557,8 +555,7 @@ class ReviewEditor(private val project: Project, private val file: ReviewFile) :
                         Landing.FIRST -> changes.firstOrNull()
                         Landing.RESTORE -> changes.minByOrNull { abs(it - target) }
                     }
-                    lastChange = line
-                    tracker.scrollToRow(next.editor(right), line ?: target)
+                    tracker.scrollToRow(next.editor(right), line ?: target, moveCaret = landing != Landing.RESTORE)
                 }
             }
         }
@@ -668,10 +665,10 @@ class ReviewEditor(private val project: Project, private val file: ReviewFile) :
         if (reloadJob?.isActive == true) status(msg("review.refreshing"))
     }
 
-    private fun step(delta: Int, landing: Landing = Landing.RESTORE) {
+    private fun step(delta: Int, landing: Landing = Landing.RESTORE, focus: Boolean = false) {
         val current = pendingFile ?: selection?.index ?: return
         val target = tree.adjacent(current, delta)
-        if (target != null) select(target, landing)
+        if (target != null) select(target, landing, focus)
         else status(when {
             tree.isFiltered && tree.resultCount == 0 -> msg("files.empty")
             tree.isFiltered -> msg(if (delta > 0) "files.last" else "files.first")
@@ -689,13 +686,12 @@ class ReviewEditor(private val project: Project, private val file: ReviewFile) :
         val area = editor.scrollingModel.visibleArea
         val top = editor.xyToLogicalPosition(Point(0, area.y)).line
         val bottom = editor.xyToLogicalPosition(Point(0, area.y + area.height)).line
-        val anchor = lastChange?.takeIf { it in top..bottom } ?: top
+        val anchor = editor.caretModel.logicalPosition.line.takeIf { it in top..bottom } ?: top
         val changes = view.changes(editor === view.editors.last())
         val block =
             if (delta > 0) changes.firstOrNull { it.first > anchor } else changes.lastOrNull { it.last < anchor }
-        if (block == null) return step(delta, landing)
-        lastChange = block.first
-        viewport?.scrollToRow(editor, block.first)
+        if (block == null) return step(delta, landing, editor.contentComponent.isFocusOwner)
+        viewport?.scrollToRow(editor, block.first, moveCaret = true)
     }
 
     override fun getFile() = file

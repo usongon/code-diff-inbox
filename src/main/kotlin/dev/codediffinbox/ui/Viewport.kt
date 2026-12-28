@@ -271,9 +271,13 @@ class Viewport(
         layoutChanged()
     }
 
-    fun scrollToRow(editor: EditorEx, line: Int) {
+    fun scrollToRow(editor: EditorEx, line: Int, moveCaret: Boolean) {
         userInput(editor)
         val top = line.coerceIn(0, editor.document.lineCount - 1)
+        if (moveCaret) {
+            editor.selectionModel.removeSelection()
+            editor.caretModel.moveToOffset(editor.document.getLineStartOffset(top))
+        }
         scroll(editor, 0, editor.logicalPositionToXY(LogicalPosition(top, 0)).y)
         sample(editor)
     }

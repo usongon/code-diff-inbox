@@ -588,6 +588,35 @@ internal class Scenario(
         }
     }
 
+    private suspend fun differenceKeys(editor: EditorEx) {
+        val split = editors().size == 2
+        fun EditorEx.at(fragment: String): Boolean {
+            val line = caretModel.logicalPosition.line
+            return document.charsSequence.subSequence(document.getLineStartOffset(line), document.getLineEndOffset(line))
+                .contains(fragment)
+        }
+
+        editor.contentComponent.focusForKeys()
+        editor.caretModel.moveToOffset(0)
+        editor.contentComponent.pressKey(KeyEvent.VK_F7)
+        await("F7 first visible change") { editor.at("MAX_LAYERS = 16") }
+        editor.contentComponent.pressKey(KeyEvent.VK_F7)
+        await("F7 second visible change") { editor.at("return count") }
+        editor.contentComponent.pressKey(KeyEvent.VK_F7)
+        readable(Mode.COMMITTED, "package org.example.canvas.format;")
+        await("F7 landed at the first change in the next file") { editors().any { it.at("MAX_LAYERS =") } }
+        val next = editors().first { it.at("MAX_LAYERS =") }
+        next.contentComponent.focusForKeys()
+        next.contentComponent.pressKey(KeyEvent.VK_F7, InputEvent.SHIFT_DOWN_MASK)
+        readable(Mode.COMMITTED, "remainingLayers")
+        await("Shift+F7 landed at the last change in the previous file") { editors().any { it.at("return count") } }
+        val back = editors().first { it.at("return count") }
+        back.contentComponent.focusForKeys()
+        back.contentComponent.pressKey(KeyEvent.VK_F7, InputEvent.SHIFT_DOWN_MASK)
+        await("Shift+F7 first change") { back.at("MAX_LAYERS =") }
+        log("F7/Shift+F7 moved the caret within a short diff and crossed file boundaries, split=$split")
+    }
+
     private suspend fun javaTree() {
         action("Worktrees")
         await("Java worktree") { worktreeList() != null }
@@ -755,12 +784,13 @@ internal class Scenario(
             await("restore all files") { t.rowCount == 18 }
             log("compact/flat, collapsed directories, filter navigation, keyboard and manual review passed")
             t.setSelectionRow(0)
-            readable(Mode.COMMITTED, "remainingLayers")
+            differenceKeys(readable(Mode.COMMITTED, "remainingLayers"))
             clickReady("review.split")
             await("split source") { editors().size == 2 }
             val left = readable(Mode.COMMITTED, "MAX_LAYERS = 16")
             left.caretModel.moveToOffset(left.document.text.indexOf("pixelCount"))
             checkSource(filePath, "pixelCount") { left.contentComponent.editSourceKey() }
+            differenceKeys(left)
         } finally {
             manager.closeFile(requireNotNull(tab).file)
             frame.size = size
