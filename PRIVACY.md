@@ -1,6 +1,12 @@
 # Code Diff Inbox · Privacy and data handling
 
-Code Diff Inbox 1.0.1 operates locally. It reads changes from Git regardless of who or what wrote them. It does not connect to coding agents, request model credentials or query agent chat histories. Any chat transcript saved in the working tree is handled like other files. The plugin has no account, telemetry client, analytics service, server or update endpoint. It does not send source files, paths, branch names, diffs or reading data to the publisher. IDE updates, operating system services and unrelated plugins have their own behavior.
+Code Diff Inbox 1.0.1 builds diffs locally. It reads changes from Git regardless of who or what wrote them. It does not connect to coding agents, request model credentials or query agent chat histories. Any chat transcript saved in the working tree is handled like other files. The plugin has no account, telemetry client, analytics service, server or update endpoint. It does not send source files, paths, branch names, diffs or reading data to the publisher. IDE updates, operating system services and unrelated plugins have their own behavior.
+
+## Remote checks and project updates
+
+Opening a new review or refreshing one in a trusted project checks the base branch with `git ls-remote` by default. The configured Git host can see the connection, repository, requested ref and any authentication information used by the transport. The query can use your SSH agent. It disables interactive login and Git credential helpers, does not upload working files, fetch objects or write local refs, and does not run on a timer. To avoid these checks, clear **Check the remote base when opening or refreshing a review** under **Settings → Tools → Code Diff Inbox**.
+
+**Use Local** skips the update. **Sync and Compare** explicitly starts the IDE's **Update Project** action. IDEA handles authentication, remote access and changes to checked-out files, refs and history according to its project-wide settings. It can save open documents. These operations fall outside the read-only snapshot viewer.
 
 ## What the plugin reads
 
@@ -20,9 +26,13 @@ In **Settings → Tools → Code Diff Inbox**, select **Clear review history for
 
 ## Scope
 
-Use trusted projects and a trusted local Git binary. The plugin does not control an independent editor, shell command, filesystem provider or another plugin. Reading files on a network-mounted filesystem can involve the filesystem provider. The read-only contract applies to the plugin's access to code, the Git index, refs and history. As with other local file readers, the operating system may update access times.
+Use trusted projects, remotes and a trusted local Git binary. The plugin does not control an independent editor, shell command, filesystem provider or another plugin. Reading files on a network-mounted filesystem can involve the filesystem provider. Snapshot capture accesses code, the Git index, refs and history in read-only mode. As with other local file readers, the operating system may update access times.
 
 ## 中文摘要
+
+在受信任的项目中新建或刷新审查时，默认会通过 `git ls-remote` 查询基准分支。仓库所在的 Git 服务可以看到连接、仓库、所请求的引用和传输时使用的认证信息。检查可使用 SSH 代理，禁用交互式登录及 Git 凭据助手，不上传工作文件，不下载提交对象，不改写本地引用，也不会定时轮询。在「设置 → 工具 → Code Diff Inbox」可取消勾选「打开或刷新审查时检查远端基准」。
+
+选择「按本地比较」会跳过更新。只有选择「同步并比较」，插件才会调用 IDEA 的「更新项目」。该操作由 IDEA 处理认证和网络访问，可能保存打开的文档，按项目设置更新多个仓库的文件、引用和提交历史。审查快照本身始终只读。
 
 使用「跳转到源文件」时，插件会让 IDEA 打开正在审查的工作树中的实际文件。为定位对应行，插件可能读取编辑器里的当前内容，包括未保存的修改。这些内容不会写入审查历史。源文件标签、编辑和最近打开的文件由 IDEA 管理。
 

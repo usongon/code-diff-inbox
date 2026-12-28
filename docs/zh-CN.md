@@ -12,7 +12,7 @@
 
 ## 安装
 
-插件 ID 为 `dev.codediffinbox`。如果只有源码，可以按[构建说明](../README.md#build-and-verify-offline)在本地生成 `dist/CodeDiffInbox-1.0.1.zip`。
+插件 ID 为 `dev.codediffinbox`。可[下载安装包](https://github.com/usongon/code-diff-inbox/releases/download/v1.0.1/CodeDiffInbox-1.0.1.zip)，也可以按[构建说明](../README.md#build-and-verify-offline)在本地生成 `dist/CodeDiffInbox-1.0.1.zip`。
 
 1. 在「帮助 → 关于」中确认 IntelliJ IDEA 的构建号。支持 `263.9005.84`（2026.3.2）起的 263 系列补丁版。使用本地 Git 2.45 或更新版本。Windows 推荐标准安装的 Git for Windows。
 2. 打开「设置 → 插件」，点击齿轮，选择「从磁盘安装插件」，选中 `CodeDiffInbox-1.0.1.zip` 原文件。无需解压。如果 IDEA 有重启提示，在合适的时间重启。
@@ -67,7 +67,16 @@
 
 ## 基准与常见问题
 
-默认查找本地 `refs/remotes/origin/master`，没有该引用时回退到本地 `master`，并在标题中标明。插件不会联网更新引用。进入「设置 → 工具 → Code Diff Inbox」可选 `origin/main`、`main` 或完整的 `refs/...` 引用。从当前页修改基准会打开对应的新审查，已有内容仍保留。若使用其他远程名，请填写完整引用，例如 `refs/remotes/upstream/main`。
+默认查找本地 `refs/remotes/origin/master`，没有该引用时回退到本地 `master`，并在标题中标明。进入「设置 → 工具 → Code Diff Inbox」可选 `origin/main`、`main` 或完整的 `refs/...` 引用。从当前页修改基准会打开对应的新审查，已有内容仍保留。若使用其他远程名，请填写完整引用，例如 `refs/remotes/upstream/main`。
+
+新建审查页或点击右上角刷新时，插件会用 `git ls-remote` 查询远端分支的提交号。检查不会下载提交对象或改写本地引用。切回已打开的标签会保留原快照。想完全离线使用，可以在上述设置中取消勾选「打开或刷新审查时检查远端基准」。
+
+本地基准落后时，页面会显示两端的提交号。若远端提交尚未下载或历史已分叉，插件会提示基准可能落后。此时有两个选择。
+
+- **同步并比较** 会调用 IDEA 的「更新项目」（macOS 默认 ⌘T），沿用你的更新设置。IDEA 可能保存文档，并更新项目内多个仓库当前检出的分支和文件。更新结束后，插件重新核对基准。如果本地主干没有移动，但对应的远程跟踪引用已更新，本次比较会使用该引用。插件不会自行切换或重置分支。
+- **按本地比较** 直接用当前本地基准和 HEAD 计算差异，不执行更新。查询较慢时也可以提前选它。两个选项都会重新比较，不会沿用上次保存的提交号。
+
+远端检查无需交互。断网、需要登录或依赖凭据助手时，检查可能失败。若检查失败、取消更新或更新后无法确认目标基准，页面会说明情况并使用本地数据。也可以先在 IDEA 里更新项目，再刷新审查页。
 
 | 情况 | 处理方式 |
 |---|---|

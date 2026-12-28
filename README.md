@@ -35,11 +35,22 @@ Code Diff Inbox reads local Git data. It works with any coding agent and with ch
 
 Use IntelliJ IDEA **2026.3.2** (build `263.9005.84`) or a later patch in the 263 line and a local **Git 2.45+**. One installation serves all projects in that IDE profile. The plugin ID is `dev.codediffinbox`.
 
-1. Get `CodeDiffInbox-1.0.1.zip` or [build it locally](#build-and-verify-offline).
+1. [Download CodeDiffInbox-1.0.1.zip](https://github.com/usongon/code-diff-inbox/releases/download/v1.0.1/CodeDiffInbox-1.0.1.zip) or [build it locally](#build-and-verify-offline).
 2. Open **Settings → Plugins → ⚙ → Install Plugin from Disk**. Select the ZIP as it is. Follow any restart prompt.
 3. Open a trusted Git project. Open **Tools** or use **Find Action** and search for **Code Diff Inbox**.
 
-If your repository uses `origin/main`, choose it under **Settings → Tools → Code Diff Inbox**. The default is the local `origin/master` tracking ref, falling back to local `master`. You can also specify `main` or a full ref such as `refs/remotes/upstream/main`. The plugin never fetches.
+If your repository uses `origin/main`, choose it under **Settings → Tools → Code Diff Inbox**. The default is the local `origin/master` tracking ref, falling back to local `master`. You can also specify `main` or a full ref such as `refs/remotes/upstream/main`.
+
+## When the remote base changes
+
+Opening a new review or clicking **Refresh to Latest** checks the configured base with `git ls-remote`. The check reads the remote branch tip without fetching objects or changing local refs. Switching back to an open tab keeps its snapshot. Turn off **Check the remote base when opening or refreshing a review** in the settings above for local-only reviews.
+
+If the local base is behind, or the tips differ and Git cannot establish ancestry, choose how to proceed.
+
+- **Sync and Compare** runs IDEA’s **Update Project** (⌘T on macOS) with your usual settings. This may save documents and update checked-out branches and files across project roots. After the update, the plugin checks the base and calculates a fresh diff. If the local base branch stayed put, the comparison can use the updated tracking ref after verifying it. The plugin never switches branches or resets them.
+- **Use Local** compares the current local base and HEAD without updating. This option is also available while a slow check is running. Either choice starts a fresh comparison, bypassing saved commit IDs.
+
+If the check fails or the update does not bring in the expected base, the viewer reports it and uses local data. The check is non-interactive. Remotes requiring a login prompt or a credential helper may be unavailable. You can update through IDEA and refresh the review.
 
 ## Shortcuts
 
