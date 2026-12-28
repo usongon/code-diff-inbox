@@ -133,6 +133,7 @@ def run():
     print("IDEA", info["version"], info["buildNumber"], "JDK", JDK, flush=True)
     cp = sorted((IDE / "lib").glob("*.jar"))
     cp.append(IDE / "plugins/platform-vcs-plugin/lib/modules/intellij.platform.vcs.jar")
+    cp.append(IDE / "plugins/platform-vcs-plugin/lib/modules/intellij.platform.vcs.impl.jar")
     with tempfile.TemporaryDirectory(prefix="code-diff-inbox-") as folder:
         temp = Path(folder).resolve()
         for key in ("TMPDIR", "TEMP", "TMP"):

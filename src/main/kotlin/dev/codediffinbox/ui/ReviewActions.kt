@@ -34,8 +34,10 @@ import dev.codediffinbox.msg
 import dev.codediffinbox.useLocale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -43,6 +45,7 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
+import javax.swing.JComponent
 import javax.swing.JList
 
 class CommittedAction : ReviewAction(Mode.COMMITTED)
@@ -95,6 +98,19 @@ class ReviewService(private val project: Project, val scope: CoroutineScope) : D
     private val opening = HashSet<String>()
     private var chooser: JBPopup? = null
     private var resolving: Job? = null
+    private var updating: Deferred<Boolean>? = null
+
+    // The IDE update belongs to the project. Closing one review must not interrupt it.
+    internal suspend fun updateProject(file: ReviewFile, component: JComponent): Boolean {
+        val active = updating?.takeIf { it.isActive } ?: scope.async(Dispatchers.EDT) {
+            project.updateForReview(file, component)
+        }.also { updating = it }
+        return active.await()
+    }
+
+    internal suspend fun awaitUpdate() {
+        updating?.join()
+    }
 
     fun invoke(mode: Mode?, file: VirtualFile?, replaceFailed: Boolean = false) {
         val preferred = when {

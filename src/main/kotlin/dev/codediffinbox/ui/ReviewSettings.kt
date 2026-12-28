@@ -65,6 +65,7 @@ data class LastTree(@field:Property val common: String = "", @field:Property val
 
 data class Preferences(
     @field:Property val base: String = "",
+    @field:Property val checkRemote: Boolean = true,
     @field:Property val flat: Boolean = false,
     @field:Property val sessions: List<History> = emptyList(),
     @field:Property val trees: List<LastTree> = emptyList(),
@@ -145,8 +146,8 @@ class ProgressStore : SerializablePersistentStateComponent<Preferences>(Preferen
         return active.saved
     }
 
-    fun setBase(value: String) {
-        updateState { it.copy(base = value.trim()) }
+    fun setBase(value: String, checkRemote: Boolean = state.checkRemote) {
+        updateState { it.copy(base = value.trim(), checkRemote = checkRemote) }
     }
 
     fun setFlat(value: Boolean) {
@@ -202,6 +203,7 @@ class ReviewSettings : Configurable {
     }
 
     private var field: JBTextField? = null
+    private var remote: JBCheckBox? = null
     private var clear: JBCheckBox? = null
     private val store get() = service<ProgressStore>()
 
@@ -211,12 +213,15 @@ class ReviewSettings : Configurable {
         val input = JBTextField(32)
         input.emptyText.text = "origin/master"
         field = input
+        val checkRemote = JBCheckBox(msg("settings.remote"), store.state.checkRemote)
+        remote = checkRemote
         val clearHistory = JBCheckBox(msg("settings.clear"))
         clear = clearHistory
         val builder = FormBuilder.createFormBuilder()
             .addLabeledComponent(msg("settings.base"), input)
             .addComponentToRightColumn(JBLabel(msg("settings.default")))
             .addComponentToRightColumn(JBLabel(msg("settings.hint")))
+            .addComponentToRightColumn(checkRemote)
             .addSeparator()
         for (action in listOf("Committed", "Disk", "Worktrees")) {
             val shortcut = KeymapUtil.getFirstKeyboardShortcutText("dev.codediffinbox.$action")
@@ -229,7 +234,8 @@ class ReviewSettings : Configurable {
             .addComponentFillVertically(JPanel(), 0).panel
     }
 
-    override fun isModified() = field?.text?.trim() != store.state.base || clear?.isSelected == true
+    override fun isModified() = field?.text?.trim() != store.state.base ||
+        remote?.isSelected != store.state.checkRemote || clear?.isSelected == true
 
     override fun apply() {
         val value = field?.text ?: return
@@ -238,7 +244,7 @@ class ReviewSettings : Configurable {
         } catch (e: ReviewError) {
             throw ConfigurationException(e.message)
         }
-        store.setBase(value)
+        store.setBase(value, remote?.isSelected ?: store.state.checkRemote)
         if (clear?.isSelected == true) {
             clear?.isSelected = false
             store.clearPositions()
@@ -247,11 +253,13 @@ class ReviewSettings : Configurable {
 
     override fun reset() {
         field?.text = store.state.base
+        remote?.isSelected = store.state.checkRemote
         clear?.isSelected = false
     }
 
     override fun disposeUIResources() {
         field = null
+        remote = null
         clear = null
     }
 }

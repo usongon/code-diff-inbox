@@ -131,6 +131,20 @@ def fixture(temp, bench):
         git(tree, "add", "pending.txt")
         (tree / "pending.txt").write_text("final disk text")
         (tree / "untracked.txt").write_text("not added")
+    if not bench:
+        # Keep Update Project confined to an actual local remote, with a stale review base.
+        remote = temp / "upstream.git"
+        git(root, "clone", "--bare", "--no-hardlinks", "-q", ".", str(remote))
+        git(root, "remote", "add", "origin", str(remote))
+        git(root, "fetch", "-q", "origin")
+        git(root, "branch", "--set-upstream-to=origin/feature/current")
+        git(root, "update-ref", "refs/remotes/origin/check-base", "master")
+        git(root, "update-ref", "refs/remotes/origin/missing-upstream", "master")
+        git(remote, "update-ref", "refs/heads/check-base", "HEAD")
+        (root / ".idea").mkdir()
+        (root / ".idea/vcs.xml").write_text(
+            '<project version="4"><component name="VcsDirectoryMappings">'
+            '<mapping directory="$PROJECT_DIR$" vcs="Git"/></component></project>')
     return root
 
 

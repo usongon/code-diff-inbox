@@ -1,6 +1,7 @@
 package dev.codediffinbox.ui
 
 import com.intellij.icons.AllIcons
+import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionToolbar
 import com.intellij.openapi.actionSystem.ActionUpdateThread
@@ -64,6 +65,7 @@ class ReviewEditor(private val project: Project, private val file: ReviewFile) :
     private var pauseHistory = false
     private var capture: Any? = null
     private var refreshError: String? = null
+    private var baseNotice: String? = null
     private val details = label()
     private val notice = label()
     private val number = label()
@@ -89,6 +91,7 @@ class ReviewEditor(private val project: Project, private val file: ReviewFile) :
     private val diffToolbar = fileToolbar()
     private val filesToggle = createFilesToggle()
     private val comparison = createHeader()
+    private val header = JPanel(BorderLayout()).apply { add(comparison, BorderLayout.CENTER) }
     private val controls = fileHeader()
     private var showFiles = true
     private var emptyAction: JComponent? = null
@@ -111,12 +114,11 @@ class ReviewEditor(private val project: Project, private val file: ReviewFile) :
             add(controls, BorderLayout.NORTH)
             add(content, BorderLayout.CENTER)
         }
-        root.add(comparison, BorderLayout.NORTH)
+        root.add(header, BorderLayout.NORTH)
         root.add(splitter, BorderLayout.CENTER)
         notice.border = JBUI.Borders.empty(5, 10)
         root.add(notice, BorderLayout.SOUTH)
         setHasFiles(false)
-        content.add(JBLabel(msg("review.loading"), SwingConstants.CENTER))
         reload(false)
     }
 
@@ -146,7 +148,7 @@ class ReviewEditor(private val project: Project, private val file: ReviewFile) :
             restoredRevision -> msg("review.restored")
             else -> null
         }
-        comparison.message(text, refreshError != null)
+        comparison.message(listOfNotNull(text, baseNotice).joinToString("  ·  "), refreshError != null)
     }
 
     private fun currentEntry() = snapshot?.entries?.getOrNull(selection?.index ?: -1)
@@ -370,6 +372,23 @@ class ReviewEditor(private val project: Project, private val file: ReviewFile) :
         }
     }
 
+    private suspend fun chooseBase(): ReviewBase {
+        service.awaitUpdate()
+        if (!store.state.checkRemote || !TrustedProjects.isProjectTrusted(project)) return ReviewBase(session.base)
+        val prompt = BaseCheck()
+        val holder = if (snapshot == null) content else header
+        if (holder === content) holder.removeAll()
+        holder.add(prompt, if (holder === content) BorderLayout.CENTER else BorderLayout.SOUTH)
+        holder.revalidate()
+        try {
+            return prompt.choose(session) { service.updateProject(file, root) }
+        } finally {
+            holder.remove(prompt)
+            holder.revalidate()
+            holder.repaint()
+        }
+    }
+
     private fun reload(latest: Boolean) {
         val previous = snapshot
         if (latest && previous == null && baseName(store.state.base) != baseName(session.base)) {
@@ -380,20 +399,29 @@ class ReviewEditor(private val project: Project, private val file: ReviewFile) :
             refreshError = null
             updateComparisonNotice()
         }
-        val fixed = if (!latest && session.mode == Mode.COMMITTED) history.revision() else null
         val ticket = store.startCapture(session)
-        reloadJob?.cancel()
+        val prior = reloadJob
+        prior?.cancel()
         viewport?.flush()
-        status(msg(if (previous == null) "review.creating" else "review.refreshing"))
+        status("")
         reloadJob = service.scope.launch(Dispatchers.EDT) {
             val nextLease = if (session.mode == Mode.DISK) ByteBudget.global.Lease() else null
             var adopted = false
             try {
+                prior?.join()
+                val base = chooseBase()
+                ensureActive()
+                if (previous == null) {
+                    content.removeAll()
+                    content.add(JBLabel(msg("review.loading"), SwingConstants.CENTER))
+                    updateContent()
+                } else status(msg("review.refreshing"))
+                val fixed = if (!latest && !base.fresh && session.mode == Mode.COMMITTED) history.revision() else null
                 val page = withContext(Dispatchers.IO) {
                     val repo = session.repo
                     repo.checkIdentity()
-                    if (nextLease == null) repo.committed(session.base, fixed)
-                    else repo.disk(session.base, nextLease, previous)
+                    if (nextLease == null) repo.committed(base.ref, fixed)
+                    else repo.disk(base.ref, nextLease, previous)
                 }
                 ensureActive()
                 if (previous != null) page.checkRefresh(previous)
@@ -403,8 +431,9 @@ class ReviewEditor(private val project: Project, private val file: ReviewFile) :
                 capture = ticket
                 reviewed.replace(store.applySnapshot(session, page, ticket), page.entries)
                 restoredRevision = fixed != null
+                baseNotice = base.notice
                 refreshError = null
-                if (latest) file.listedHead = null
+                if (latest || base.fresh) file.listedHead = null
                 present(page, result)
                 lease?.close()
                 lease = nextLease

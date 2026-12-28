@@ -15,20 +15,25 @@
         </ul>
         <p>Start from Tools or search for Code Diff Inbox in Find Action.
         The default base is origin/master, with local master as a fallback.
-        Choose a different base in Settings | Tools | Code Diff Inbox.</p>
-        <p>Requires Git 2.45 or later. Works locally without an AI account or a network connection.
+        Opening or refreshing a review checks the remote branch. If the base differs, choose Update Project
+        or compare locally. Change the base or disable remote checks in Settings | Tools | Code Diff Inbox.</p>
+        <p>Requires Git 2.45 or later. Local reviews work offline without an AI account.
         Free download under the MITNC-1.0 source-available license. See META-INF/LICENSE in the plugin JAR.</p>
         <p>在一个 IDEA 窗口里集中审查多个 AI 助手在不同 Git 工作树中的改动。
         可查看已提交变更，也可包含磁盘上的本地改动。逐个标记已审文件，筛选剩余文件。
         后台继续写代码或提交时，当前只读快照和阅读位置保持不变，手动刷新才更新。</p>
+        <p>打开或刷新审查时会检查远端基准。发现差异时，可选择更新项目或按本地比较。
+        可在「设置 → 工具 → Code Diff Inbox」关闭远端检查或修改基准。</p>
         <p>从「工具」菜单打开 Code Diff Inbox。需要本地 Git 2.45 或更高版本。
         免费提供，采用 MITNC-1.0 源码可用许可。</p>
     ]]></description>
     <change-notes><![CDATA[
         <p>Version 1.0.1 restores editing shortcuts in Find and keeps the search field visible in narrow diffs.
-        Use Go to Source to open the corresponding line in the reviewed worktree.</p>
+        Use Go to Source to open the corresponding line in the reviewed worktree.
+        When the remote base changes, choose Sync and Compare or Use Local.</p>
         <p>1.0.1 修复了差异查找框中无法粘贴、退格等问题，优化了窄窗口布局。
-        新增「跳转到源文件」，可在当前审查的工作树中打开对应行。</p>
+        新增「跳转到源文件」，可在当前审查的工作树中打开对应行。
+        远端基准变化时，可选择「同步并比较」或「按本地比较」。</p>
         <p>Version 1.0.0 adds read-only committed and disk diffs, a worktree chooser,
         review marks and saved reading positions. The interface supports English and Simplified Chinese.</p>
     ]]></change-notes>

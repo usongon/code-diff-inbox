@@ -16,6 +16,9 @@ import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.vcs.ProjectLevelVcsManager
+import com.intellij.openapi.vcs.VcsConfiguration
+import com.intellij.openapi.ui.DialogWrapper
+import com.intellij.openapi.vcs.update.UpdateOrStatusOptionsDialog
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.ui.OnePixelSplitter
 import com.intellij.ui.SearchTextField
@@ -44,6 +47,8 @@ import java.nio.file.Path
 import java.util.Locale
 import javax.imageio.ImageIO
 import javax.swing.JFrame
+import javax.swing.JButton
+import javax.swing.JDialog
 import javax.swing.JLabel
 import javax.swing.JList
 import javax.swing.JTree
@@ -64,6 +69,7 @@ internal class Scenario(
 ) {
     private val manager = FileEditorManager.getInstance(project)
     private val actions = ActionManager.getInstance()
+    private val english = java.lang.Boolean.getBoolean("code.diff.inbox.test.english")
     private val tab get() = manager.selectedEditor as? ReviewEditor
 
     private suspend fun await(name: String, condition: () -> Boolean) {
@@ -792,7 +798,101 @@ internal class Scenario(
         }
     }
 
+    private suspend fun remoteReview() {
+        val store = service<ProgressStore>()
+        val saved = store.state
+        val vcs = ProjectLevelVcsManager.getInstance(project)
+        await("Git mapping") { vcs.getAllVcsRoots().any { it.vcs?.name == "Git" } }
+        val git = checkNotNull(vcs.getAllVcsRoots().first { it.vcs?.name == "Git" }.vcs)
+        val options = vcs.getStandardOption(VcsConfiguration.StandardOption.UPDATE, git)
+        val showDialog = options.value
+        fun button(key: String) = tab?.component?.descendants()?.filterIsInstance<JButton>()
+            ?.firstOrNull { it.isShowing && it.text == msg(key) }
+        suspend fun prompt(mode: String) {
+            action(mode)
+            await("remote base choice") { button("base.sync") != null }
+            check(editors().isEmpty() && button("base.local") != null)
+        }
+        suspend fun respond(confirm: Boolean) {
+            var answered = false
+            var ticks = 0
+            val timer = Timer(100) {
+                val dialog = Window.getWindows().filterIsInstance<JDialog>().filter { it.isShowing }
+                    .mapNotNull { DialogWrapper.findInstance(it.rootPane) }
+                    .filterIsInstance<UpdateOrStatusOptionsDialog>().firstOrNull()
+                if (dialog != null && !answered && (!confirm || ++ticks >= 40)) {
+                    answered = true
+                    if (confirm) dialog.performOKAction() else dialog.doCancelAction()
+                }
+            }
+            try {
+                timer.start()
+                button("base.sync")!!.doClick(0)
+                await("native Update Project confirmation") { answered }
+            } finally {
+                timer.stop()
+            }
+        }
+        try {
+            store.setBase("origin/missing-upstream")
+            action("Committed")
+            readable(Mode.COMMITTED)
+            check(hasLabel(msg("base.offline")))
+            manager.closeFile(requireNotNull(tab).file)
+            val base = "origin/check-base"
+            store.setBase(base)
+            prompt("Committed")
+            delay(150)
+            captureView("remote")
+            val file = requireNotNull(tab).file
+            val repo = file.session.repo
+            val before = withContext(Dispatchers.IO) { repo.revision(base) }
+            check(before.base != before.head)
+            button("base.local")!!.doClick(0)
+            readable(Mode.COMMITTED)
+            check(withContext(Dispatchers.IO) { repo.revision(base) } == before)
+            manager.closeFile(file)
+            prompt("Disk")
+            button("base.local")!!.doClick(0)
+            val disk = readable(Mode.DISK)
+            toolbar(msg("review.refresh")).click()
+            await("refresh prompt") { button("base.sync") != null }
+            check(disk.contentComponent.isShowing)
+            button("base.local")!!.doClick(0)
+            await("refreshed disk diff") { disk.isDisposed }
+            manager.closeFile(requireNotNull(tab).file)
+            log("unavailable remote, open and refresh prompts, local diff kept the stale tracking ref")
+            store.setBase(base, checkRemote = false)
+            action("Committed")
+            readable(Mode.COMMITTED)
+            check(button("base.sync") == null)
+            manager.closeFile(requireNotNull(tab).file)
+            store.setBase(base, checkRemote = true)
+            options.value = true
+            prompt("Committed")
+            respond(confirm = false)
+            readable(Mode.COMMITTED)
+            check(hasLabel(msg("base.not.updated")))
+            check(withContext(Dispatchers.IO) { repo.revision(base) } == before)
+            log("cancelled IDEA Update Project, verified notice and local comparison")
+            manager.closeFile(requireNotNull(tab).file)
+            options.value = english
+            prompt("Committed")
+            if (english) respond(confirm = true) else button("base.sync")!!.doClick(0)
+            await("Update Project and fresh diff") { tab != null && hasLabel(msg("selection.empty")) }
+            val after = withContext(Dispatchers.IO) { repo.revision(base) }
+            check(after.base == before.head && after.head == before.head)
+            check(!hasLabel(msg("base.not.updated")))
+            log("native Update Project fetched the new base, bypassed saved revisions, and produced an empty diff")
+        } finally {
+            options.value = showDialog
+            tab?.let { manager.closeFile(it.file) }
+            store.setBase(saved.base, saved.checkRemote)
+        }
+    }
+
     suspend fun run() {
+        remoteReview()
         val keys = KeymapManager.getInstance().activeKeymap
         for ((id, key) in listOf("Committed" to "D", "Disk" to "S", "Worktrees" to "W")) {
             val ids = if (com.intellij.openapi.util.SystemInfo.isMac) {
@@ -811,7 +911,6 @@ internal class Scenario(
         val start = System.nanoTime()
         action("Committed")
         readable(Mode.COMMITTED)
-        val english = java.lang.Boolean.getBoolean("code.diff.inbox.test.english")
         check(Mode.COMMITTED.title == if (english) "Committed" else "已提交") { Mode.COMMITTED.title }
         val command = requireNotNull(actions.getAction("dev.codediffinbox.Committed")).templatePresentation.text
         check(command.contains(if (english) "Committed" else "已提交")) { command }
