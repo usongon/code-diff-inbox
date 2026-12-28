@@ -122,7 +122,7 @@ data class Repository(val root: Path, val common: Path, val admin: Path, val bra
 
     suspend fun head(): String = resolve("HEAD") ?: throw ReviewError(msg("repo.unborn"))
 
-    private suspend fun resolve(ref: String): String? {
+    internal suspend fun resolve(ref: String): String? {
         val id = git.resolve("$ref^{commit}").utf8().trim()
         if (id.isObjectId()) return id
         val raw = git.resolve(ref)
@@ -130,14 +130,16 @@ data class Repository(val root: Path, val common: Path, val admin: Path, val bra
         return null
     }
 
+    internal suspend fun baseTip(configuredRef: String): Pair<String, String>? {
+        resolve(configuredRef)?.let { return configuredRef to it }
+        return if (configuredRef == DEFAULT_BASE) resolve(LOCAL_MASTER)?.let { LOCAL_MASTER to it } else null
+    }
+
     suspend fun revision(configured: String): Revision = coroutineScope {
         checkIdentity()
         val head = async { head() }
         val configuredRef = baseName(configured)
-        val base = async {
-            resolve(configuredRef)?.let { return@async configuredRef to it }
-            if (configuredRef == DEFAULT_BASE) resolve(LOCAL_MASTER)?.let { LOCAL_MASTER to it } else null
-        }
+        val base = async { baseTip(configuredRef) }
         val target = head.await()
         checkIdentity()
         val (ref, baseId) = base.await() ?: throw ReviewError(

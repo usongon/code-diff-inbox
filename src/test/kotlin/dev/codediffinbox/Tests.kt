@@ -216,6 +216,7 @@ fun main(args: Array<String>) = runBlocking {
         f.git("switch", "--detach", "master")
         check(f.repo().branch == f.git("rev-parse", "HEAD"))
     }
+    suite.remoteBaseTests()
     suite.diskTests()
     suite.indexTests()
     suite.selectionTests()

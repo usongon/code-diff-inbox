@@ -43,6 +43,22 @@ internal class Git(private val root: Path) {
     suspend fun symbolicHead() = run("symbolic-ref", "-q", "HEAD", missing = true)
     suspend fun shallow() = run("rev-parse", "--is-shallow-repository")
     suspend fun resolve(ref: String) = run("rev-parse", "--quiet", "--verify", "--end-of-options", ref, missing = true)
+    suspend fun remotes() = run("remote", limit = 65536).utf8().lines().filter(String::isNotBlank)
+    suspend fun upstream(ref: String) = run(
+        "for-each-ref", "--format=%(upstream:remotename)%00%(upstream:remoteref)%00%(upstream)", "--", ref,
+        limit = 65536
+    ).utf8().trimEnd('\n').split('\u0000')
+
+    suspend fun remoteTip(remote: String, ref: String): String? {
+        require(ref.startsWith("refs/heads/"))
+        val url = run("remote", "get-url", "--", remote, limit = 65536).utf8().removeSuffix("\n")
+        if (url.isBlank() || url.startsWith('-') || url.any { it.isISOControl() }) return null
+        val endpoint = if (':' in url) url else root.resolve(url).normalize().toString()
+        val data = run("ls-remote", "--refs", "--", "inbox", ref, endpoint = endpoint, limit = 65536)
+        return data.utf8().lineSequence().firstOrNull { it.substringAfter('\t') == ref }
+            ?.substringBefore('\t')?.takeIf { it.isObjectId() }
+    }
+
     suspend fun ancestor(base: String, head: String): ByteArray {
         require(base.isObjectId() && head.isObjectId())
         return run("merge-base", base, head, missing = true)
@@ -126,6 +142,7 @@ internal class Git(private val root: Path) {
         ignoreCase: Boolean? = null,
         attributes: String? = null,
         limit: Int = 32 * 1024 * 1024,
+        endpoint: String? = null,
     ): ByteArray {
         val config = buildList {
             if (globalIgnore != null) addAll(listOf("-c", "core.excludesFile=$globalIgnore"))
@@ -133,13 +150,13 @@ internal class Git(private val root: Path) {
             if (attributes != null) addAll(listOf("-c", "core.attributesFile=$attributes"))
         }
         while (true) {
-            val output = execute(args, input, missing, limit, config)
+            val output = execute(args, input, missing, limit, config, endpoint)
             if (output != null) return output
         }
     }
 
     private suspend fun execute(
-        args: Array<out String>, input: String, missing: Boolean, limit: Int, config: List<String>,
+        args: Array<out String>, input: String, missing: Boolean, limit: Int, config: List<String>, endpoint: String?,
     ): ByteArray? = slots.withPermit {
         withContext(Dispatchers.IO) {
             val executable = SystemGit.path
@@ -150,9 +167,8 @@ internal class Git(private val root: Path) {
                 "-c", "core.fsmonitor=false", "-c", "core.hooksPath=$unused", "-c", "core.untrackedCache=false",
                 "-c", "maintenance.auto=false", "-c", "gc.auto=0", "-c", "core.quotePath=false",
                 "-c", "protocol.allow=never", "-c", "submodule.recurse=false", "-c", "diff.autoRefreshIndex=false",
-                "-c", "core.preloadIndex=false", "-c", "core.precomposeUnicode=true", "-c", "core.longpaths=true",
-                "-C", root.toString()
-            ) + config + args
+                "-c", "core.preloadIndex=false", "-c", "core.precomposeUnicode=true", "-c", "core.longpaths=true"
+            ) + (if (endpoint == null) listOf("-C", root.toString()) else emptyList()) + config + args
             val pb = ProcessBuilder(command).directory(executable.parent.toFile())
             pb.environment().apply {
                 clear()
@@ -174,6 +190,20 @@ internal class Git(private val root: Path) {
                 put("GIT_ALLOW_PROTOCOL", "")
                 put("GIT_ATTR_NOSYSTEM", "1")
                 put("GIT_DISCOVERY_ACROSS_FILESYSTEM", "0")
+                if (endpoint != null) {
+                    // Advertise refs outside the repository. Do not inherit its helpers, SSH command,
+                    // HTTP headers or upload-pack options, or expose a URL in the command line.
+                    check(args.first() == "ls-remote")
+                    put("GIT_CEILING_DIRECTORIES", executable.parent.parent.toString())
+                    put("GIT_CONFIG_COUNT", "1")
+                    put("GIT_CONFIG_KEY_0", "remote.inbox.url")
+                    put("GIT_CONFIG_VALUE_0", endpoint)
+                    put("GIT_ALLOW_PROTOCOL", "file:git:http:https:ssh")
+                    put("GIT_SSH_COMMAND", "ssh -oBatchMode=yes -oStrictHostKeyChecking=yes -oUpdateHostKeys=no")
+                    put("GIT_SSH_VARIANT", "ssh")
+                    System.getenv("SSH_AUTH_SOCK")?.let { put("SSH_AUTH_SOCK", it) }
+                    if (!SystemGit.windows) put("PATH", "/usr/bin:/bin:${executable.parent}")
+                }
             }
             val process = try {
                 pb.start()
@@ -187,7 +217,7 @@ internal class Git(private val root: Path) {
                     process.outputStream.close()
                     null
                 } else async { process.outputStream.use { it.write(input.toByteArray()) } }
-                if (!runInterruptible { process.waitFor(30, TimeUnit.SECONDS) }) {
+                if (!runInterruptible { process.waitFor(if (endpoint == null) 30 else 6, TimeUnit.SECONDS) }) {
                     throw ReviewError(msg("git.timeout", args.first()))
                 }
                 stdin?.await()
@@ -219,7 +249,7 @@ internal class Git(private val root: Path) {
                 if (process.isAlive) {
                     // Git for Windows can use a launcher whose child holds the pipes.
                     try {
-                        if (SystemGit.windows) process.descendants().use { children ->
+                        if (SystemGit.windows || endpoint != null) process.descendants().use { children ->
                             children.forEach { it.destroyForcibly() }
                         }
                     } finally {
