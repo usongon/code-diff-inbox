@@ -10,6 +10,7 @@ import com.intellij.diff.tools.util.base.DiffViewerBase
 import com.intellij.diff.tools.util.base.DiffViewerListener
 import com.intellij.diff.util.DiffUserDataKeys
 import com.intellij.diff.util.Side
+import com.intellij.find.EditorSearchSession
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.AnAction
@@ -24,8 +25,11 @@ import com.intellij.openapi.fileTypes.PlainTextFileType
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
+import com.intellij.ui.OnePixelSplitter
 import dev.codediffinbox.core.Comparison
 import java.awt.KeyboardFocusManager
+import java.awt.event.ComponentAdapter
+import java.awt.event.ComponentEvent
 import javax.swing.SwingUtilities
 
 /**
@@ -116,6 +120,9 @@ class NativeDiff(
         viewer.init()
         for (editor in editors) {
             editor.isViewer = true
+            editor.addPropertyChangeListener({ event ->
+                if (event.propertyName == EditorEx.PROP_HEADER_COMPONENT) keepFindFieldVisible(editor)
+            }, this)
             editor.gutterComponentEx.setShowDefaultGutterPopup(false)
             editor.gutterComponentEx.setGutterPopupGroup(DefaultActionGroup())
             val manager = ActionManager.getInstance()
@@ -125,16 +132,34 @@ class NativeDiff(
             }
             editor.installPopupHandler(ContextMenuPopupHandler.Simple(group))
         }
-        // 防止没有活动文本编辑器时撤销快捷键回落到项目级命令。
+        // 仅拦截只读正文的编辑命令，防止撤销回落到项目。查看器还包含可编辑的查找框。
         for (id in listOf(
             IdeActions.ACTION_UNDO, IdeActions.ACTION_REDO, IdeActions.ACTION_CUT,
             IdeActions.ACTION_PASTE, IdeActions.ACTION_DELETE
         )) {
             val shortcuts = ActionManager.getInstance().getAction(id)?.shortcutSet ?: continue
-            object : DumbAwareAction() {
+            val guard = object : DumbAwareAction() {
                 override fun actionPerformed(e: AnActionEvent) = Unit
-            }.registerCustomShortcutSet(shortcuts, component, this)
+            }
+            for (editor in editors) guard.registerCustomShortcutSet(shortcuts, editor.contentComponent, this)
         }
+    }
+
+    // 263 的查找栏默认优先保留右侧工具栏，窄栏下输入框可能缩到零，方向键也随之失效。
+    private fun keepFindFieldVisible(editor: EditorEx) {
+        val header = EditorSearchSession.get(editor)?.component ?: return
+        val splitter = header.components.filterIsInstance<OnePixelSplitter>().singleOrNull() ?: return
+        val field = splitter.firstComponent ?: return
+        val actions = splitter.secondComponent ?: return
+        splitter.addComponentListener(object : ComponentAdapter() {
+            override fun componentResized(e: ComponentEvent) {
+                val stack = splitter.width < field.minimumSize.width + actions.minimumSize.width
+                if (stack == splitter.isVertical) return
+                splitter.orientation = stack
+                splitter.setResizeEnabled(!stack)
+                header.revalidate()
+            }
+        })
     }
 
     fun editor(right: Boolean) = if (right) editors.last() else editors.first()

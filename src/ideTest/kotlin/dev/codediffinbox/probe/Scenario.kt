@@ -217,6 +217,9 @@ internal class Scenario(
     }
 
     private suspend fun navigation() {
+        val field = requireNotNull(tab).component.descendants().filterIsInstance<SearchTextField>().first().textEditor
+        verifyInput("file filter", field, log)
+        await("filter cleared") { tree().rowCount == 40 }
         toolbar(msg("review.next.file")).click()
         readable(Mode.COMMITTED, "row600 = 2\n")
         toolbar(msg("review.previous.file")).click()
@@ -229,10 +232,22 @@ internal class Scenario(
         clickReady("review.find")
         await("find UI") { EditorSearchSession.get(editor) != null }
         val search = requireNotNull(EditorSearchSession.get(editor))
+        verifyInput("diff find", search.component.searchTextComponent, log)
         search.findModel.stringToFind = "row341"
         await("find matches") { search.hasMatches() }
         search.close()
         log("native find matched, top=${editor.scrollingModel.verticalScrollOffset}")
+        clickReady("review.split")
+        await("split search") { editors().size == 2 }
+        val right = readable(Mode.COMMITTED, "row600 = 2\n")
+        clickReady("review.find")
+        await("split find UI") { EditorSearchSession.get(right) != null }
+        val splitSearch = requireNotNull(EditorSearchSession.get(right))
+        verifyInput("split diff find", splitSearch.component.searchTextComponent, log)
+        splitSearch.close()
+        clickReady("review.split")
+        await("unified after search") { editors().size == 1 }
+        readable(Mode.COMMITTED, "row600 = 2\n")
         clickReady("review.previous.diff")
         readable(Mode.COMMITTED)
         log("file navigation, double-click difference guard and native search passed")
@@ -275,6 +290,7 @@ internal class Scenario(
         val target = if (mode == Mode.COMMITTED) {
             delay(120)
             captureView("worktrees", SwingUtilities.getWindowAncestor(list))
+            verifyInput("worktree filter", field, log)
             field.text = "feature/review"
             check(list.model.size == 1)
             field
