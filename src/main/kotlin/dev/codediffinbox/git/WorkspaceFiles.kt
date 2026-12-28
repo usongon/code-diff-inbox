@@ -99,6 +99,17 @@ internal fun safeRelative(name: String, windows: Boolean = SystemGit.windows): B
                 it.equals("git~1", true)))
     }
 
+/** Resolve only the reviewed worktree's current path. Never fall back to a rename's old name. */
+internal suspend fun Repository.sourcePath(entry: Entry): Path {
+    if (!entry.hasSource) throw ReviewError(msg("source.unavailable"))
+    checkIdentity()
+    val stamp = WorkspaceFiles(root, useHandles = false).use { it.probe(entry.path).stamp }
+    if (stamp?.regular != true || stamp.link) throw ReviewError(msg("source.unavailable"))
+    val file = root.resolve(entry.path)
+    if (file.toRealPath() != file || !Files.isReadable(file)) throw ReviewError(msg("source.unavailable"))
+    return file
+}
+
 /**
  * Inspect a single worktree through public NIO. Use directory-relative handles
  * where available, and revalidate the full parent chain around portable reads.

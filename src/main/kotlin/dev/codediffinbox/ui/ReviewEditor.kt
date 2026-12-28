@@ -25,6 +25,7 @@ import com.intellij.util.ui.JBUI
 import dev.codediffinbox.core.Position
 import dev.codediffinbox.git.ByteBudget
 import dev.codediffinbox.git.Content
+import dev.codediffinbox.git.Entry
 import dev.codediffinbox.git.Mode
 import dev.codediffinbox.git.ReviewError
 import dev.codediffinbox.git.Snapshot
@@ -57,7 +58,7 @@ class ReviewEditor(private val project: Project, private val file: ReviewFile) :
     private val root = JPanel(BorderLayout())
     private var history = store.history(session)
     private val reviewed = ReviewedFiles(history.reviewed)
-    private val tree = ChangeTree(store, reviewed) { index, focus -> select(index, focus = focus) }
+    private val tree = ChangeTree(store, reviewed, ::openSource) { index, focus -> select(index, focus = focus) }
     private val content = JPanel(BorderLayout())
     private var restoredRevision = false
     private var pauseHistory = false
@@ -80,9 +81,11 @@ class ReviewEditor(private val project: Project, private val file: ReviewFile) :
     private var viewport: Viewport? = null
     private var fileJob: Job? = null
     private var reloadJob: Job? = null
+    private var sourceJob: Job? = null
     private var pendingFile: Int? = null
     private var disposed = false
     private var lastChange: Int? = null
+    private val sourceAction = GoToSourceAction({ currentEntry()?.takeIf { pendingFile == null } }, ::openSource)
     private val diffToolbar = fileToolbar()
     private val filesToggle = createFilesToggle()
     private val comparison = createHeader()
@@ -92,7 +95,7 @@ class ReviewEditor(private val project: Project, private val file: ReviewFile) :
 
     init {
         tree.onFilter = ::updateCounter
-        details.installPathMenu { currentEntry() }
+        details.installPathMenu(::openSource) { currentEntry() }
         store.observe(session, this) { changes ->
             if (changes == null) {
                 pauseHistory = true
@@ -148,6 +151,25 @@ class ReviewEditor(private val project: Project, private val file: ReviewFile) :
 
     private fun currentEntry() = snapshot?.entries?.getOrNull(selection?.index ?: -1)
 
+    private fun openSource(entry: Entry) {
+        if (disposed) return
+        val caret = if (entry === currentEntry()) diff?.sourceCaret() else null
+        sourceJob?.cancel()
+        sourceJob = service.scope.launch(Dispatchers.EDT) {
+            try {
+                val target = session.repo.sourceDescriptor(project, entry, caret)
+                ensureActive()
+                if (disposed || !root.isShowing) return@launch
+                if (!target.canNavigateToSource() || !target.navigateInEditor(project, true)) {
+                    status(msg("source.unavailable"))
+                }
+            } catch (e: IOException) {
+                ensureActive()
+                if (!disposed) status(if (e is ReviewError) e.message.orEmpty() else msg("source.unavailable"))
+            }
+        }
+    }
+
     private fun fileToolbar(): ActionToolbar {
         val group = DefaultActionGroup()
         group.add(object : DumbAwareToggleAction(msg("review.mark"), msg("review.mark.help"), AllIcons.Actions.Checked) {
@@ -163,6 +185,7 @@ class ReviewEditor(private val project: Project, private val file: ReviewFile) :
                 e.presentation.text = msg(if (isSelected(e)) "review.unmark" else "review.mark")
             }
         })
+        group.add(sourceAction)
         group.addSeparator()
         group.button(msg("review.previous.file"), AllIcons.Actions.Back) { step(-1) }
         group.button(msg("review.next.file"), AllIcons.Actions.Forward) { step(1) }
@@ -321,6 +344,7 @@ class ReviewEditor(private val project: Project, private val file: ReviewFile) :
             return
         }
         fileJob?.cancel()
+        sourceJob?.cancel()
         viewport?.flush()
         pauseHistory = false
         val anchor = history
@@ -489,7 +513,7 @@ class ReviewEditor(private val project: Project, private val file: ReviewFile) :
             }
             viewport = tracker
             content.add(next.component)
-            next.start {
+            next.start(sourceAction) {
                 diffToolbar.updateActionsAsync()
                 val mark = selected.position
                 wrapLines?.let { enabled -> next.editors.forEach { it.settings.isUseSoftWraps = enabled } }
@@ -659,6 +683,7 @@ class ReviewEditor(private val project: Project, private val file: ReviewFile) :
     }
 
     override fun deselectNotify() {
+        sourceJob?.cancel()
         viewport?.pause()
     }
 
@@ -671,6 +696,7 @@ class ReviewEditor(private val project: Project, private val file: ReviewFile) :
         disposed = true
         fileJob?.cancel()
         reloadJob?.cancel()
+        sourceJob?.cancel()
         viewport?.flush()
         diff?.let(Disposer::dispose)
         diff = null

@@ -55,6 +55,7 @@ class Entry internal constructor(
     val path get() = change.path
     val oldPath get() = change.oldPath
     val status get() = change.status
+    internal val hasSource get() = change.newMode.startsWith("100")
     val modeChange
         get() = if (change.oldMode != "000000" && change.newMode != "000000" &&
             change.oldMode != change.newMode

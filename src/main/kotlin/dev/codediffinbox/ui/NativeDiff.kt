@@ -9,6 +9,7 @@ import com.intellij.diff.tools.simple.SimpleDiffViewer
 import com.intellij.diff.tools.util.base.DiffViewerBase
 import com.intellij.diff.tools.util.base.DiffViewerListener
 import com.intellij.diff.util.DiffUserDataKeys
+import com.intellij.diff.util.LineCol
 import com.intellij.diff.util.Side
 import com.intellij.find.EditorSearchSession
 import com.intellij.openapi.Disposable
@@ -27,6 +28,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.ui.OnePixelSplitter
 import dev.codediffinbox.core.Comparison
+import dev.codediffinbox.core.Position
 import java.awt.KeyboardFocusManager
 import java.awt.event.ComponentAdapter
 import java.awt.event.ComponentEvent
@@ -80,6 +82,7 @@ class NativeDiff(
         ).apply {
             putUserData(DiffUserDataKeys.FORCE_READ_ONLY, true)
             putUserData(DiffUserDataKeys.FORCE_READ_ONLY_CONTENTS, booleanArrayOf(true, true))
+            // Snapshot documents have no source file. Our action resolves the reviewed worktree on demand.
             putUserData(DiffUserDataKeys.GO_TO_SOURCE_DISABLE, true)
             putUserData(DiffUserDataKeys.DO_NOT_IGNORE_WHITESPACES, true)
             putUserData(DiffUserDataKeys.PREFERRED_FOCUS_SIDE, Side.RIGHT)
@@ -103,7 +106,7 @@ class NativeDiff(
         editors = (viewer as EditorDiffViewer).editors.map { it as EditorEx }
     }
 
-    fun start(onReady: () -> Unit) {
+    fun start(sourceAction: AnAction? = null, onReady: () -> Unit) {
         viewer.addListener(object : DiffViewerListener() {
             override fun onAfterRediff() {
                 if (ready) return
@@ -127,6 +130,11 @@ class NativeDiff(
             editor.gutterComponentEx.setGutterPopupGroup(DefaultActionGroup())
             val manager = ActionManager.getInstance()
             val group = DefaultActionGroup()
+            if (sourceAction != null) {
+                sourceAction.registerCustomShortcutSet(editor.contentComponent, this)
+                group.add(sourceAction)
+                group.addSeparator()
+            }
             for (id in listOf(IdeActions.ACTION_COPY, IdeActions.ACTION_SELECT_ALL, IdeActions.ACTION_FIND)) {
                 manager.getAction(id)?.let { group.add(it) }
             }
@@ -163,6 +171,19 @@ class NativeDiff(
     }
 
     fun editor(right: Boolean) = if (right) editors.last() else editors.first()
+
+    /** Deleted lines map to the nearest surviving line on the worktree side. */
+    internal fun sourceCaret(): SourceCaret? {
+        if (!readable) return null
+        val editor = current
+        val caret = LineCol.fromCaret(editor)
+        val line = when {
+            viewer is UnifiedDiffViewer -> viewer.transferLineFromOneside(Side.RIGHT, caret.line)
+            viewer is SimpleDiffViewer && editor === editors.first() -> viewer.transferPosition(Side.LEFT, caret).line
+            else -> caret.line
+        }.coerceAtLeast(0)
+        return SourceCaret(Position(line = line, context = comparison.after.context(line)), caret.column)
+    }
 
     fun source(editor: EditorEx, displayLine: Int): Pair<Boolean, Int> {
         if (viewer !is UnifiedDiffViewer) return (editor === editors.last()) to displayLine

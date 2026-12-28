@@ -32,6 +32,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.awt.Component
 import java.awt.Container
+import java.awt.Toolkit
 import java.awt.Window
 import java.awt.event.InputEvent
 import java.awt.event.KeyEvent
@@ -216,10 +217,57 @@ internal class Scenario(
         button.click()
     }
 
+    private suspend fun checkSource(path: String, marker: String, invoke: suspend () -> Unit) {
+        val review = requireNotNull(tab)
+        val expected = review.file.session.repo.root.resolve(path)
+        val original = editors()
+        val text = original.map { it.document.text }
+        invoke()
+        await("source $path") { tab == null && manager.selectedTextEditor != null }
+        val source = requireNotNull(manager.selectedTextEditor)
+        val file = requireNotNull(FileDocumentManager.getInstance().getFile(source.document))
+        check(file.toNioPath() == expected && !source.isViewer)
+        val offset = source.document.text.indexOf(marker)
+        check(offset >= 0)
+        await("source caret $path at $offset") { source.caretModel.offset == offset }
+        log("opened source ${expected.fileName} in ${review.file.session.repo.root.fileName}, ${source.caretModel.logicalPosition}")
+        manager.openFile(review.file, FileEditorOpenRequest.withFocus(true))
+        await("back to snapshot") { tab === review && original.all { it.component.isShowing } }
+        check(original.map { it.document.text } == text)
+        if (!FileDocumentManager.getInstance().isDocumentUnsaved(source.document)) manager.closeFile(file)
+    }
+
+    private suspend fun Component.editSourceKey() {
+        focusForKeys()
+        pressKey(KeyEvent.VK_F4)
+    }
+
     private suspend fun navigation() {
         val field = requireNotNull(tab).component.descendants().filterIsInstance<SearchTextField>().first().textEditor
         verifyInput("file filter", field, log)
         await("filter cleared") { tree().rowCount == 40 }
+        val first = editors().single()
+        first.caretModel.moveToOffset(first.document.text.indexOf("row12 = 1"))
+        checkSource("File01.kt", "row12 = 1") { first.contentComponent.editSourceKey() }
+        checkSource("File01.kt", "row12 = 1") { tree().editSourceKey() }
+        if (com.intellij.openapi.util.SystemInfo.isMac) {
+            checkSource("File01.kt", "row12 = 1") {
+                first.contentComponent.focusForKeys()
+                first.contentComponent.pressKey(KeyEvent.VK_DOWN, InputEvent.META_DOWN_MASK)
+            }
+        }
+        checkSource("File01.kt", "row12 = 1") {
+            val list = tree()
+            val bounds = list.getRowBounds(0)
+            for (click in 1..2) {
+                for (type in listOf(MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED, MouseEvent.MOUSE_CLICKED)) {
+                    val mask = if (type == MouseEvent.MOUSE_PRESSED) InputEvent.BUTTON1_DOWN_MASK else 0
+                    list.dispatchEvent(MouseEvent(list, type, System.currentTimeMillis(), mask,
+                        bounds.x + 8, bounds.y + bounds.height / 2, click, false, MouseEvent.BUTTON1))
+                }
+            }
+        }
+        log("Edit Source from editor and tree, double-click and platform keymap passed")
         toolbar(msg("review.next.file")).click()
         readable(Mode.COMMITTED, "row600 = 2\n")
         toolbar(msg("review.previous.file")).click()
@@ -229,13 +277,15 @@ internal class Scenario(
         // A second command before the target arrives must never hop over it.
         toolbar(msg("review.next.diff")).click()
         val editor = readable(Mode.COMMITTED, "row600 = 2\n")
-        clickReady("review.find")
+        editor.contentComponent.focusForKeys()
+        editor.contentComponent.pressKey(KeyEvent.VK_F, Toolkit.getDefaultToolkit().menuShortcutKeyMaskEx)
         await("find UI") { EditorSearchSession.get(editor) != null }
         val search = requireNotNull(EditorSearchSession.get(editor))
         verifyInput("diff find", search.component.searchTextComponent, log)
-        search.findModel.stringToFind = "row341"
+        search.component.searchTextComponent.text = "row341"
         await("find matches") { search.hasMatches() }
-        search.close()
+        search.component.searchTextComponent.pressKey(KeyEvent.VK_ESCAPE)
+        await("escape closes find") { EditorSearchSession.get(editor) == null }
         log("native find matched, top=${editor.scrollingModel.verticalScrollOffset}")
         clickReady("review.split")
         await("split search") { editors().size == 2 }
@@ -244,6 +294,7 @@ internal class Scenario(
         await("split find UI") { EditorSearchSession.get(right) != null }
         val splitSearch = requireNotNull(EditorSearchSession.get(right))
         verifyInput("split diff find", splitSearch.component.searchTextComponent, log)
+        captureView("find")
         splitSearch.close()
         clickReady("review.split")
         await("unified after search") { editors().size == 1 }
@@ -564,6 +615,10 @@ internal class Scenario(
         check(tooltip(initial.indexOf(longest)).endsWith("graphics/renderers/text/layout/$longest"))
         val size = frame.size
         try {
+            val filePath = "sketchpad/src/main/java/org/example/canvas/config/CanvasOptions.java"
+            editor.caretModel.moveToOffset(editor.document.text.indexOf("remainingLayers"))
+            checkSource(filePath, "remainingLayers") { clickReady("review.open.source") }
+            editor.caretModel.moveToOffset(0)
             captureView("narrow")
             frame.setSize(1530, 960)
             delay(450)
@@ -693,6 +748,13 @@ internal class Scenario(
             progressLink(msg("files.pending.count", 16)).doClick(0)
             await("restore all files") { t.rowCount == 18 }
             log("compact/flat, collapsed directories, filter navigation, keyboard and manual review passed")
+            t.setSelectionRow(0)
+            readable(Mode.COMMITTED, "remainingLayers")
+            clickReady("review.split")
+            await("split source") { editors().size == 2 }
+            val left = readable(Mode.COMMITTED, "MAX_LAYERS = 16")
+            left.caretModel.moveToOffset(left.document.text.indexOf("pixelCount"))
+            checkSource(filePath, "pixelCount") { left.contentComponent.editSourceKey() }
         } finally {
             manager.closeFile(requireNotNull(tab).file)
             frame.size = size
@@ -830,10 +892,13 @@ internal class Scenario(
         check(unsaved.text == "editor only, never saved by review")
         log("S read disk, preserved unsaved document and did not undo unrelated edit")
         captureView("disk")
+        checkSource("pending.txt", "editor only") { clickReady("review.open.source") }
+        check(files.isDocumentUnsaved(unsaved) && unsaved.text == "editor only, never saved by review")
         // 只丢弃本次夹具中的故意未保存内容。
         com.intellij.openapi.application.ApplicationManager.getApplication().runWriteAction {
             files.reloadFromDisk(unsaved)
         }
+        manager.closeFile(pending)
         tree().setSelectionRow(16)
         val diskEditor = readable(Mode.DISK, "row600 = 17")
         delay(200)
@@ -924,6 +989,9 @@ internal class Scenario(
         check(reopened.scrollingModel.verticalScrollOffset == y) { "reopened = ${reopened.scrollingModel.verticalScrollOffset}" }
         check(!reopened.document.text.contains("// new 80"))
         check(service<ProgressStore>().history(d.session).reviewed.size == 2)
+        reopened.caretModel.moveToOffset(reopened.document.text.indexOf("row604 = 17"))
+        checkSource("File17.kt", "row604 = 17") { clickReady("review.open.source") }
+        check(reopened.scrollingModel.verticalScrollOffset == y)
         log("D reopened at y=$y")
         toolbar(msg("review.refresh")).click()
         toolbar(msg("review.next.file")).click()

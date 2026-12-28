@@ -13,7 +13,7 @@ import java.awt.event.MouseEvent
 import javax.swing.JComponent
 
 /** Use the original Git name rather than the rendered, possibly compacted tree label. */
-internal fun JComponent.installPathMenu(resolve: (MouseEvent) -> Entry?) {
+internal fun JComponent.installPathMenu(openSource: (Entry) -> Unit, resolve: (MouseEvent) -> Entry?) {
     addMouseListener(object : MouseAdapter() {
         override fun mousePressed(e: MouseEvent) = showMenu(e)
         override fun mouseReleased(e: MouseEvent) = showMenu(e)
@@ -21,7 +21,8 @@ internal fun JComponent.installPathMenu(resolve: (MouseEvent) -> Entry?) {
         private fun showMenu(e: MouseEvent) {
             if (!e.isPopupTrigger) return
             val entry = resolve(e) ?: return
-            val actions = DefaultActionGroup()
+            val actions = DefaultActionGroup(GoToSourceAction({ entry }, openSource))
+            actions.addSeparator()
             fun copy(label: String, path: String) {
                 actions.add(object : DumbAwareAction(label) {
                     override fun actionPerformed(e: AnActionEvent) {

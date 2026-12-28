@@ -196,7 +196,7 @@ def run_ide(ide, launch, temp, jar, probe, focus, bench, reopen, screenshots, en
             for image in temp.glob("*.png"):
                 if image.stem in {"review", "compact", "flat", "collapsed", "narrow", "icons",
                                   "filtered", "split", "worktrees", "disk", "failed", "empty", "summary",
-                                  "marked", "pair", "small", "unreviewed", "no-base", "wrap"}:
+                                  "marked", "pair", "small", "unreviewed", "no-base", "wrap", "find"}:
                     shutil.copyfile(image, screenshots / image.name)
     if reopen and not bench:
         state = temp / "config/options/codeDiffInboxProgress.xml"

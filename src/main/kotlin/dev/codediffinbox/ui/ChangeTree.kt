@@ -11,6 +11,7 @@ import com.intellij.openapi.project.DumbAwareToggleAction
 import com.intellij.openapi.vcs.FileStatus
 import com.intellij.ui.ColoredTreeCellRenderer
 import com.intellij.ui.DocumentAdapter
+import com.intellij.ui.DoubleClickListener
 import com.intellij.ui.SearchTextField
 import com.intellij.ui.SimpleColoredComponent
 import com.intellij.ui.SimpleTextAttributes
@@ -41,6 +42,7 @@ import javax.swing.tree.TreeSelectionModel
 internal class ChangeTree(
     private val store: ProgressStore,
     private val reviewed: ReviewedFiles,
+    openSource: (Entry) -> Unit,
     private val selectFile: (Int, Boolean) -> Unit,
 ) :
     JPanel(BorderLayout()), Disposable {
@@ -141,10 +143,17 @@ internal class ChangeTree(
         tree.isHorizontalAutoScrollingEnabled = false
         tree.selectionModel.selectionMode = TreeSelectionModel.SINGLE_TREE_SELECTION
         tree.cellRenderer = Renderer()
-        tree.installPathMenu { event ->
-            val item = tree.getPathForLocation(event.x, event.y)?.item() as? FileRow
-            item?.let { entries.getOrNull(it.index) }
-        }
+        fun entry(path: TreePath?) = (path?.item() as? FileRow)?.let { entries.getOrNull(it.index) }
+        fun at(event: MouseEvent) = entry(tree.getPathForLocation(event.x, event.y))
+        tree.installPathMenu(openSource, ::at)
+        GoToSourceAction({ entry(tree.selectionPath) }, openSource).registerCustomShortcutSet(tree, this)
+        object : DoubleClickListener() {
+            override fun onDoubleClick(event: MouseEvent): Boolean {
+                val file = at(event)?.takeIf { it.hasSource } ?: return false
+                openSource(file)
+                return true
+            }
+        }.installOn(tree)
         tree.emptyText.text = msg("files.empty")
         ToolTipManager.sharedInstance().registerComponent(tree)
         tree.addTreeSelectionListener {

@@ -4,12 +4,14 @@ import com.intellij.openapi.actionSystem.ActionGroupWrapper
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.IdeActions
+import com.intellij.openapi.actionSystem.Separator
 import com.intellij.openapi.editor.actionSystem.EditorActionManager
 import com.intellij.openapi.editor.actionSystem.TypedAction
 import com.intellij.openapi.editor.event.EditorMouseEvent
 import com.intellij.openapi.editor.event.EditorMouseEventArea
 import com.intellij.openapi.editor.ex.EditorEx
 import com.intellij.openapi.fileEditor.FileDocumentManager
+import dev.codediffinbox.ui.GoToSourceAction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -51,7 +53,9 @@ internal suspend fun verifyReadOnly(root: Path, editors: List<EditorEx>, log: (S
         )
         val popup = editor.getPopupActionGroup(EditorMouseEvent(editor, click, EditorMouseEventArea.EDITING_AREA))
         val group = if (popup is ActionGroupWrapper) popup.delegate else popup
-        val ids = (group as DefaultActionGroup).childActionsOrStubs.map { manager.getId(it) }
+        val items = (group as DefaultActionGroup).childActionsOrStubs
+        check(items.first() is GoToSourceAction && items[1] is Separator)
+        val ids = items.drop(2).map { manager.getId(it) }
         check(ids == listOf(IdeActions.ACTION_COPY, IdeActions.ACTION_SELECT_ALL, IdeActions.ACTION_FIND)) { ids }
         val ctx = editor.dataContext
         TypedAction.getInstance().actionPerformed(editor, 'Q', ctx)

@@ -10,6 +10,7 @@ import dev.codediffinbox.git.baseName
 import dev.codediffinbox.git.committed
 import dev.codediffinbox.git.disk
 import dev.codediffinbox.git.load
+import dev.codediffinbox.git.sourcePath
 import kotlinx.coroutines.runBlocking
 import java.nio.file.Files
 
@@ -102,6 +103,32 @@ fun main(args: Array<String>) = runBlocking {
         check(Repository.discover(nested.resolve("base.txt"))?.root == nested)
         check(repos.single { it.path == stale }.unavailable != null)
         check(before == f.fingerprint())
+    }
+    suite.test("跳转只使用审查工作树中改名后的普通文件，拒绝失效路径和切换后的分支") {
+        val f = Fixture()
+        val other = f.tree(oddTree)
+        f.root = other
+        f.git("mv", "base.txt", oddName)
+        f.git("rm", "-q", "移除.txt")
+        f.write("sub/file.kt", "sample")
+        f.commit()
+        val page = f.repo().committed("")
+        val renamed = page.entry(oddName)
+        val nested = page.entry("sub/file.kt")
+        f.write("base.txt", "old name reused")
+        f.write("移除.txt", "unrelated")
+        check(page.repo.sourcePath(renamed) == other.resolve(oddName))
+        check(!page.entry("移除.txt").hasSource)
+        expectError("无法打开源文件") { page.repo.sourcePath(page.entry("移除.txt")) }
+        Files.delete(other.resolve(oddName))
+        expectError("无法打开源文件") { page.repo.sourcePath(renamed) }
+        Files.createSymbolicLink(other.resolve(oddName), f.main.resolve("base.txt"))
+        expectError("无法打开源文件") { page.repo.sourcePath(renamed) }
+        Files.move(other.resolve("sub"), f.main.resolve("sub"))
+        Files.createSymbolicLink(other.resolve("sub"), f.main.resolve("sub"))
+        expectError("无法打开源文件") { page.repo.sourcePath(nested) }
+        f.git("switch", "-q", "-c", "different")
+        expectError("已切换") { page.repo.sourcePath(nested) }
     }
     suite.test("位置按邻近上下文平移，整段消失不虚报匹配") {
         val text = (1..1200).joinToString("\n") { "item $it" }
