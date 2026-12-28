@@ -1,10 +1,12 @@
 # Code Diff Inbox · Privacy and data handling
 
-Code Diff Inbox 1.0.0 operates locally. It reads changes from Git regardless of who or what wrote them. It does not connect to coding agents, request model credentials or query agent chat histories. Any chat transcript saved in the working tree is handled like other files. The plugin has no account, telemetry client, analytics service, server or update endpoint. It does not send source files, paths, branch names, diffs or reading data to the publisher. IDE updates, operating system services and unrelated plugins have their own behavior.
+Code Diff Inbox 1.0.1 operates locally. It reads changes from Git regardless of who or what wrote them. It does not connect to coding agents, request model credentials or query agent chat histories. Any chat transcript saved in the working tree is handled like other files. The plugin has no account, telemetry client, analytics service, server or update endpoint. It does not send source files, paths, branch names, diffs or reading data to the publisher. IDE updates, operating system services and unrelated plugins have their own behavior.
 
 ## What the plugin reads
 
 On an explicit review action the plugin resolves the selected repository, reads local Git metadata and objects, and lists linked worktrees when requested. Disk mode inspects saved files and selected system, global and repository Git settings for ignore rules, case sensitivity, executable bits, symbolic links and line endings. It does not save unsaved documents or open linked worktrees as projects.
+
+When you use **Go to Source**, the plugin asks IDEA to open the live file in the reviewed worktree. To find the corresponding line, it may read the current editor document, including unsaved edits. This text stays out of review history. IDEA handles the source tab, editing and recent files as usual.
 
 When you explicitly choose a copy action, the selected text or relative path goes to the system clipboard. The plugin invokes a local Git executable using fixed argument lists. It excludes optional index locks, lazy object fetching, hooks, external diff tools, text conversion and automatic maintenance. It never asks Git to compute a filtered worktree diff. It reads the real index directly and points Git processes at an unused index path. This avoids the shared-index timestamp update that can accompany otherwise read-only split-index commands.
 
@@ -21,6 +23,8 @@ In **Settings → Tools → Code Diff Inbox**, select **Clear review history for
 Use trusted projects and a trusted local Git binary. The plugin does not control an independent editor, shell command, filesystem provider or another plugin. Reading files on a network-mounted filesystem can involve the filesystem provider. The read-only contract applies to the plugin's access to code, the Git index, refs and history. As with other local file readers, the operating system may update access times.
 
 ## 中文摘要
+
+使用「跳转到源文件」时，插件会让 IDEA 打开正在审查的工作树中的实际文件。为定位对应行，插件可能读取编辑器里的当前内容，包括未保存的修改。这些内容不会写入审查历史。源文件标签、编辑和最近打开的文件由 IDEA 管理。
 
 Code Diff Inbox 在本地读取 Git 数据，不连接 AI 助手，不查询助手的对话历史，也不索取模型密钥。若对话已另存为工作树内的文件，插件会将其与其他文件同样处理。插件无账号、遥测或业务数据上传。主动选择复制时，选中的文本或相对路径会进入系统剪贴板。仅在用户触发时查询本地 Git 和文件。磁盘快照正文只保留在内存中。插件自己的配置文件 `options/codeDiffInboxProgress.xml` 可能保存基准引用、提交号、相对路径、位置、折叠状态、用于定位的行摘要及已审变更的指纹。相对路径可能透露目录结构。该配置关闭了漫游和导出。
 

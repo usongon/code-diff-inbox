@@ -1,7 +1,7 @@
 <idea-plugin>
     <id>dev.codediffinbox</id>
     <name>Code Diff Inbox</name>
-    <version>1.0.0</version>
+    <version>1.0.1</version>
     <vendor>Code Diff Inbox Contributors</vendor>
     <idea-version since-build="263.9005.84" until-build="263.*"/>
     <description><![CDATA[
@@ -25,6 +25,10 @@
         免费提供，采用 MITNC-1.0 源码可用许可。</p>
     ]]></description>
     <change-notes><![CDATA[
+        <p>Version 1.0.1 restores editing shortcuts in Find and keeps the search field visible in narrow diffs.
+        Use Go to Source to open the corresponding line in the reviewed worktree.</p>
+        <p>1.0.1 修复了差异查找框中无法粘贴、退格等问题，优化了窄窗口布局。
+        新增「跳转到源文件」，可在当前审查的工作树中打开对应行。</p>
         <p>Version 1.0.0 adds read-only committed and disk diffs, a worktree chooser,
         review marks and saved reading positions. The interface supports English and Simplified Chinese.</p>
     ]]></change-notes>

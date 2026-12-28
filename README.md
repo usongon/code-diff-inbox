@@ -35,7 +35,7 @@ Code Diff Inbox reads local Git data. It works with any coding agent and with ch
 
 Use IntelliJ IDEA **2026.3.2** (build `263.9005.84`) or a later patch in the 263 line and a local **Git 2.45+**. One installation serves all projects in that IDE profile. The plugin ID is `dev.codediffinbox`.
 
-1. Get `CodeDiffInbox-1.0.0.zip` or [build it locally](#build-and-verify-offline).
+1. Get `CodeDiffInbox-1.0.1.zip` or [build it locally](#build-and-verify-offline).
 2. Open **Settings → Plugins → ⚙ → Install Plugin from Disk**. Select the ZIP as it is. Follow any restart prompt.
 3. Open a trusted Git project. Open **Tools** or use **Find Action** and search for **Code Diff Inbox**.
 
@@ -48,6 +48,7 @@ If your repository uses `origin/main`, choose it under **Settings → Tools → 
 | Committed Diff | `⌃⌥⌘D` | `Ctrl+Alt+Shift+R` then `D` |
 | Disk Snapshot Diff | `⌃⌥⌘S` | `Ctrl+Alt+Shift+R` then `S` |
 | Review Another Worktree | `⌃⌥⌘W` | `Ctrl+Alt+Shift+R` then `W` |
+| Go to Source from the diff or file tree | `F4` or `⌘↓` | `F4` |
 
 Release the first combination before pressing the final letter of a two-step shortcut. View the active shortcuts in the plugin settings and reassign them in **Settings → Keymap**. To assign a shortcut for marking files, search for **Code Diff Inbox · Mark File as Reviewed** in Keymap. If a project has multiple repositories, select a file in the target repository or use the repository chooser.
 
@@ -66,6 +67,8 @@ The other worktree stays outside the project model. The mode selector and the tw
 ### Reading and navigation
 
 - **Find a file.** Filter by filename, old or new path, or dotted package name. Previous and next respect the filter. Use the arrow keys and Enter in the search box. Escape clears it.
+- **Find text.** Press `⌘F` or `Ctrl+F` in the diff. Paste, cut, delete and undo work in the search field. When space is tight, the search controls move below the field.
+- **Go to Source.** Put the caret on a line and click the pencil to the right of the review check mark, or use the IDE's **Edit Source** shortcut. You can also double-click a file in the tree, or right-click a file, the current filename or the diff. IDEA opens the live file in the reviewed worktree, including any unsaved edits. A jump from an old or deleted line uses the closest corresponding line when possible. If the file has changed, nearby text helps locate the line. Deleted files, links and submodules have no jump target.
 - **Make room for code.** Hide the sidebar with the button before the file counter. Switch between a compact tree and a flat list, search the diff, expand unchanged sections or compare side by side. Soft wraps apply to the current review tab.
 - **Copy a path.** Right-click a file in the list or the current filename. Renamed files offer both repository-relative paths.
 - **Resume a review.** Reopening a committed review reuses the saved revisions if available. Reopening a disk review captures the current files and tries to match the saved position. Review marks belong to a worktree, branch, base ref and mode. A file without a reliable content identity cannot be marked.
@@ -94,7 +97,7 @@ python3 build.py test
 python3 build.py bench
 ```
 
-The installable file is `dist/CodeDiffInbox-1.0.0.zip`. It contains one production JAR and includes the license. Temporary compiler output and test repositories are removed on exit. Archive timestamps, modes and entry order are fixed for reproducibility. See the [tested toolchain](docs/TEST_REPORT.md) for exact versions.
+The installable file is `dist/CodeDiffInbox-1.0.1.zip`. It contains one production JAR and includes the license. Temporary compiler output and test repositories are removed on exit. Archive timestamps, modes and entry order are fixed for reproducibility. See the [tested toolchain](docs/TEST_REPORT.md) for exact versions.
 
 For the offline compatibility check, provide a local copy of [JetBrains Plugin Verifier CLI 1.411](https://repo.maven.apache.org/maven2/org/jetbrains/intellij/plugins/verifier-cli/1.411/verifier-cli-1.411-all.jar). The build checks its pinned SHA-256 before running it.
 
