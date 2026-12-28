@@ -35,6 +35,10 @@ Code Diff Inbox reads local Git data. It works with any coding agent and with ch
 
 Use IntelliJ IDEA **2026.3.2** (build `263.9005.84`) or a later patch in the 263 line and a local **Git 2.45+**. One installation serves all projects in that IDE profile. The plugin ID is `dev.codediffinbox`.
 
+Find [Code Diff Inbox on JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37847-code-diff-inbox) under **Settings → Plugins → Marketplace**. If you installed the December 28 GitHub build of 1.0.1, reinstall the ZIP below for the F7 fix. Both builds use the same version number.
+
+To install from disk, follow these steps.
+
 1. [Download CodeDiffInbox-1.0.1.zip](https://github.com/usongon/code-diff-inbox/releases/download/v1.0.1/CodeDiffInbox-1.0.1.zip) or [build it locally](#build-and-verify-offline).
 2. Open **Settings → Plugins → ⚙ → Install Plugin from Disk**. Select the ZIP as it is. Follow any restart prompt.
 3. Open a trusted Git project. Open **Tools** or use **Find Action** and search for **Code Diff Inbox**.
@@ -59,7 +63,10 @@ If the check fails or the update does not bring in the expected base, the viewer
 | Committed Diff | `⌃⌥⌘D` | `Ctrl+Alt+Shift+R` then `D` |
 | Disk Snapshot Diff | `⌃⌥⌘S` | `Ctrl+Alt+Shift+R` then `S` |
 | Review Another Worktree | `⌃⌥⌘W` | `Ctrl+Alt+Shift+R` then `W` |
+| Next / previous difference | `F7` / `Shift+F7` | `F7` / `Shift+F7` |
 | Go to Source from the diff or file tree | `F4` or `⌘↓` | `F4` |
+
+In 1.0.1, **F7** and **Shift+F7** move the caret to the next or previous change. At a file boundary they continue to the next or previous file in the filtered list. On a Mac with media keys, hold **Fn** as well. These shortcuts follow **Next Difference** and **Previous Difference** in the IDE keymap.
 
 Release the first combination before pressing the final letter of a two-step shortcut. View the active shortcuts in the plugin settings and reassign them in **Settings → Keymap**. To assign a shortcut for marking files, search for **Code Diff Inbox · Mark File as Reviewed** in Keymap. If a project has multiple repositories, select a file in the target repository or use the repository chooser.
 

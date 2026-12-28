@@ -28,12 +28,20 @@
         免费提供，采用 MITNC-1.0 源码可用许可。</p>
     ]]></description>
     <change-notes><![CDATA[
-        <p>Version 1.0.1 restores editing shortcuts in Find and keeps the search field visible in narrow diffs.
-        Use Go to Source to open the corresponding line in the reviewed worktree.
-        When the remote base changes, choose Sync and Compare or Use Local.</p>
-        <p>1.0.1 修复了差异查找框中无法粘贴、退格等问题，优化了窄窗口布局。
-        新增「跳转到源文件」，可在当前审查的工作树中打开对应行。
-        远端基准变化时，可选择「同步并比较」或「按本地比较」。</p>
+        <p>Version 1.0.1</p>
+        <ul>
+          <li>Use F7 and Shift+F7 to move the caret between changes, including across files in both diff layouts.</li>
+          <li>Paste, Backspace, Delete, Cut and Undo work in Find. The search field stays visible in narrow diffs.</li>
+          <li>Use Go to Source (F4 or ⌘↓) to open the corresponding line in the reviewed worktree.</li>
+          <li>When the remote base changes, choose Sync and Compare to run Update Project, or Use Local to compare immediately.</li>
+        </ul>
+        <p>1.0.1 更新内容</p>
+        <ul>
+          <li>在单栏和并排 Diff 中，按 F7、Shift+F7 可逐处移动光标，并在文件之间继续跳转。</li>
+          <li>修复查找框中粘贴、退格、Delete、剪切和撤销失效的问题，窄窗口下也能看到输入框。</li>
+          <li>新增「跳转到源文件」（F4 或 ⌘↓），可打开当前审查工作树中的对应行。</li>
+          <li>远端基准变化时，选择「同步并比较」可调用 IDEA 的「更新项目」，也可直接「按本地比较」。</li>
+        </ul>
         <p>Version 1.0.0 adds read-only committed and disk diffs, a worktree chooser,
         review marks and saved reading positions. The interface supports English and Simplified Chinese.</p>
     ]]></change-notes>
