@@ -2,6 +2,8 @@
 
 **Agent 继续写，你接着看。**
 
+使用 OpenIDEA 0.1.63 或兼容版本，请看 [OpenIDEA 版安装与使用说明](../openidea/README.md#中文使用说明)。下文介绍 IntelliJ IDEA 版。
+
 多个 AI 助手在不同 Git 工作树里同时写代码，可以在一个 IntelliJ IDEA 窗口里逐个打开只读 Diff。你决定什么时候刷新、哪些文件已经看过。另一个窗口有了新提交，正在读的页面也会保留原来的内容和位置。
 
 [English](../README.md) · [验收和性能报告](TEST_REPORT.md) · [数据与隐私](../PRIVACY.md) · [MITNC-1.0 许可证](../LICENSE)

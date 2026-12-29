@@ -1,5 +1,9 @@
 # Code Diff Inbox · Privacy and data handling
 
+The [OpenIDEA edition](openidea/README.md#permissions-and-privacy) compares local Git data and keeps separate review history in OpenIDEA plugin storage. It does not check remote refs. The rest of this document covers IntelliJ IDEA.
+
+[OpenIDEA 版](openidea/README.md#中文使用说明)只比较本地 Git 数据，审查历史独立保存在 OpenIDEA 插件存储中，不检查远端引用。下文介绍 IntelliJ IDEA 版。
+
 Code Diff Inbox 1.0.1 builds diffs locally. It reads changes from Git regardless of who or what wrote them. It does not connect to coding agents, request model credentials or query agent chat histories. Any chat transcript saved in the working tree is handled like other files. The plugin has no account, telemetry client, analytics service, server or update endpoint. It does not send source files, paths, branch names, diffs or reading data to the publisher. IDE updates, operating system services and unrelated plugins have their own behavior.
 
 ## Remote checks and project updates

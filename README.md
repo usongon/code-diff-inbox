@@ -10,12 +10,15 @@
 
 <p align="center">
   <a href="docs/zh-CN.md">中文使用指南</a> ·
+  <a href="openidea/README.md">OpenIDEA</a> ·
   <a href="#install">Install</a> ·
   <a href="#shortcuts">Shortcuts</a> ·
   <a href="PRIVACY.md">Privacy</a> ·
   <a href="docs/TEST_REPORT.md">Test report</a> ·
   <a href="LICENSE">MITNC-1.0</a>
 </p>
+
+**Using OpenIDEA?** [Install the OpenIDEA edition](openidea/README.md) for OpenIDEA 0.1.63 and compatible releases. It uses a separate WebAssembly package and local Git comparisons. The guide below covers IntelliJ IDEA.
 
 Review code from multiple AI agents across Git worktrees in **one IntelliJ IDEA window**. Open a read-only diff, mark the files you've checked and come back to the same line while an agent keeps editing or committing.
 
@@ -154,6 +157,7 @@ python3 build.py ide-test --focus --reopen
 | `src/main/resources` | Plugin descriptor, English and Chinese text, light and dark SVG icons |
 | `src/test` | Isolated Git regression tests and backend benchmarks |
 | `src/ideTest` and `tests` | IDE test probe, synthetic projects and the optional macOS foreground helper |
+| [`openidea/`](openidea/README.md) | OpenIDEA plugin, local package builder and host tests |
 
 ## License
 
