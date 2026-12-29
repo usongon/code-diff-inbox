@@ -28,3 +28,10 @@ fn fingerprint(parts: &[&str]) -> String {
 
 #[cfg(test)]
 mod tests;
+
+mod app;
+use app::Inbox;
+openidea_plugin::register_plugin!(Inbox, views);
+
+#[cfg(target_arch = "wasm32")]
+mod native;

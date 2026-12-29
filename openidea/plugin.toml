@@ -1,0 +1,86 @@
+id = "usongon.code-diff-inbox"
+name = "Code Diff Inbox"
+version = "0.1.0"
+description = "Review Git worktrees in separate read-only tabs. Freeze committed or saved changes, mark reviewed files and return to what needs attention."
+authors = ["usong"]
+homepage = "https://github.com/usongon/code-diff-inbox/tree/main/openidea"
+license = "LicenseRef-MITNC-1.0"
+categories = ["vcs", "tools"]
+change-notes = "First OpenIDEA release. Compare against a local merge base, review working files and track progress across worktrees."
+icon = "icon.svg"
+icon-dark = "icon-dark.svg"
+engines.openidea = "^1.26"
+wasm = "dist/plugin.wasm"
+activation = ["on-command:*", "on-view:*"]
+
+[capabilities]
+required = ["project.read", "vcs.read", "process:git", "storage"]
+
+[capabilities.reasons]
+"project.read" = "Identify the active project and open a live source file when you ask."
+"vcs.read" = "List Git repositories in the current project so you can choose which one to review."
+"process:git" = "Run local Git to list linked worktrees, find the merge base and read committed or saved changes without fetching or switching branches."
+storage = "Remember selected files, reviewed changes, grouping and commit IDs locally without saving file contents."
+
+[contributes.settings]
+group = "tools"
+schema = "settings.schema.json"
+title = "Code Diff Inbox"
+
+[[contributes.webTabs]]
+id = "inbox"
+title = "Code Diff Inbox"
+web = "web/inbox.html"
+icon = "icon.svg"
+iconDark = "icon-dark.svg"
+keepAlive = true
+restorable = false
+review = true
+
+[[contributes.commands]]
+id = "open"
+title = "Code Diff Inbox"
+category = "Code Diff Inbox"
+
+[[contributes.commands]]
+id = "committed"
+title = "Code Diff Inbox · Committed Diff"
+category = "Code Diff Inbox"
+
+[[contributes.commands]]
+id = "disk"
+title = "Code Diff Inbox · Disk Snapshot Diff"
+category = "Code Diff Inbox"
+
+[[contributes.commands]]
+id = "worktree"
+title = "Code Diff Inbox · Review Another Worktree"
+category = "Code Diff Inbox"
+
+[[contributes.commands]]
+id = "clear"
+title = "Code Diff Inbox · Clear Review History"
+category = "Code Diff Inbox"
+
+[[contributes.menus]]
+menu = "tools"
+command = "open"
+
+[[contributes.toolsSubmenus]]
+command = "open"
+commands = ["committed", "disk", "worktree", "clear"]
+
+[[contributes.keymaps]]
+command = "committed"
+key = "Ctrl+Alt+Shift+R Ctrl+D"
+mac = "Ctrl+Alt+Meta+D"
+
+[[contributes.keymaps]]
+command = "disk"
+key = "Ctrl+Alt+Shift+R Ctrl+S"
+mac = "Ctrl+Alt+Meta+S"
+
+[[contributes.keymaps]]
+command = "worktree"
+key = "Ctrl+Alt+Shift+R Ctrl+W"
+mac = "Ctrl+Alt+Meta+W"

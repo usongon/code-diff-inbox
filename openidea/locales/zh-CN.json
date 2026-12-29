@@ -1,0 +1,15 @@
+{
+  "Review Git worktrees in separate read-only tabs. Freeze committed or saved changes, mark reviewed files and return to what needs attention.": "在独立的只读标签页审查各个 Git 工作树。固定已提交或已保存的改动，标记看过的文件，下次直接查看待审内容。",
+  "First OpenIDEA release. Compare against a local merge base, review working files and track progress across worktrees.": "OpenIDEA 首版。以本地共同祖先为基准比较改动，查看磁盘快照，按工作树记录审查进度。",
+  "Identify the active project and open a live source file when you ask.": "识别当前项目，按你的操作打开实际源文件。",
+  "List Git repositories in the current project so you can choose which one to review.": "列出当前项目中的 Git 仓库，供你选择审查范围。",
+  "Run local Git to list linked worktrees, find the merge base and read committed or saved changes without fetching or switching branches.": "调用本地 Git 列出关联工作树、查找共同祖先、读取提交或已保存的改动。不会拉取远端或切换分支。",
+  "Remember selected files, reviewed changes, grouping and commit IDs locally without saving file contents.": "在本地记住文件选择、已审标记、分组和提交号，不保存文件正文。",
+  "Code Diff Inbox · Committed Diff": "Code Diff Inbox · 已提交差异",
+  "Code Diff Inbox · Disk Snapshot Diff": "Code Diff Inbox · 磁盘快照差异",
+  "Code Diff Inbox · Review Another Worktree": "Code Diff Inbox · 审查其他工作树",
+  "Code Diff Inbox · Clear Review History": "Code Diff Inbox · 清除审查记录",
+  "Base branch": "基准分支",
+  "Use auto, origin/main, main or a full local branch ref. Auto tries origin/HEAD, origin/master, master, origin/main and main. Nothing is fetched.": "填写 auto、origin/main、main 或完整本地分支引用。auto 依次尝试 origin/HEAD、origin/master、master、origin/main 和 main。只读本地数据。",
+  "Resume the saved commits when reopening a committed review": "重新打开已提交审查时，恢复上次的提交版本"
+}

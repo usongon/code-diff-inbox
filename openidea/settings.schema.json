@@ -1,0 +1,15 @@
+{
+  "properties": {
+    "base": {
+      "type": "string",
+      "title": "Base branch",
+      "description": "Use auto, origin/main, main or a full local branch ref. Auto tries origin/HEAD, origin/master, master, origin/main and main. Nothing is fetched.",
+      "default": "auto"
+    },
+    "resume": {
+      "type": "boolean",
+      "title": "Resume the saved commits when reopening a committed review",
+      "default": true
+    }
+  }
+}
