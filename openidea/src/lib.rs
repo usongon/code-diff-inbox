@@ -2,6 +2,7 @@
 //! and the native regression suite, which runs it against disposable repositories.
 
 mod git;
+mod review;
 mod snapshot;
 
 use openidea_plugin::Error;

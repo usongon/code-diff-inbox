@@ -377,3 +377,77 @@ fn directory_links_do_not_substitute_files_named_null() {
         let _ = fs::remove_file(outside.join("null"));
     }
 }
+
+#[test]
+fn progress_advances_within_the_filter_and_follows_only_unchanged_pairs() {
+    use crate::review::{History, Review, scope};
+    let repo = Repo::new();
+    for f in ["a", "b", "c"] {
+        repo.write(&format!("src/pkg/{f}.rs"), f);
+    }
+    let snapshot = repo.snapshot(Mode::Disk);
+    let storage_key = scope(&snapshot.tree, &snapshot.base, Mode::Disk);
+    assert_ne!(
+        storage_key,
+        scope(&snapshot.tree, &snapshot.base, Mode::Committed)
+    );
+    let mut review = Review::new(snapshot, History::default());
+    review.search("SRC.pkg.");
+    assert_eq!(review.visible.len(), 3);
+    review.filter();
+    let a = review.comparison(0).to_owned();
+    review.toggle(&a).unwrap();
+    assert_eq!(review.current().unwrap().path, "src/pkg/b.rs");
+    assert!(review.toggle(&a).is_err(), "ignore late marks");
+    review.step(1);
+    let c = review.comparison(2).to_owned();
+    review.toggle(&c).unwrap();
+    assert_eq!(review.current().unwrap().path, "src/pkg/b.rs");
+    review.toggle(&review.comparison(1).to_owned()).unwrap();
+    assert!(review.visible.is_empty());
+    assert!(review.current().is_none());
+    assert_eq!(review.reviewed(), 3);
+    repo.write("src/pkg/a.rs", "a new revision");
+    review.replace(repo.snapshot(Mode::Disk));
+    assert_eq!(review.reviewed(), 2);
+    assert_eq!(review.current().unwrap().path, "src/pkg/a.rs");
+    assert!(review.locate(&a).is_err());
+    assert!(review.locate(&c).is_err(), "hidden file cannot be selected");
+    review.filter();
+    review.locate(&c).unwrap();
+    let host = openidea_plugin::mock::MockHost::install();
+    review.history.save(&storage_key).unwrap();
+    let data = format!("{:?}", host.storage());
+    assert!(!data.contains("src/pkg") && !data.contains("a new revision"));
+    let restored = Review::new(
+        repo.snapshot(Mode::Disk),
+        History::load(&storage_key).unwrap(),
+    );
+    assert_eq!(restored.current().unwrap().path, "src/pkg/c.rs");
+    assert_eq!(restored.reviewed(), 2);
+    assert!(restored.history.pinned().is_none());
+    History::clear().unwrap();
+    assert!(host.storage().is_empty());
+}
+
+#[test]
+fn search_finds_the_old_name_and_committed_history_uses_a_pinned_pair() {
+    use crate::review::{History, Review};
+    let repo = Repo::new();
+    repo.cmd(&["mv", "src/a.txt", "moved"]);
+    repo.commit("move");
+    let mut r = Review::new(repo.snapshot(Mode::Committed), History::default());
+    assert_eq!(
+        r.history.pinned(),
+        Some((r.snapshot.base.oid.as_str(), r.snapshot.tree.head.as_str()))
+    );
+    r.search("nonexistent");
+    assert!(r.current().is_none());
+    r.search("SRC/A");
+    assert_eq!(r.current().unwrap().path, "moved");
+    assert_eq!(r.by_row(r.row_key(0)), Some(0));
+    r.toggle(&r.comparison(0).to_owned()).unwrap();
+    assert_eq!(r.reviewed(), 1);
+    r.reset();
+    assert_eq!(r.reviewed(), 0);
+}
