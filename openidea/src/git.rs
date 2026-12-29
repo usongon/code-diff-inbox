@@ -24,6 +24,11 @@ impl Runner for Local<'_> {
         if self.task.is_some_and(Task::is_cancelled) {
             return Err(Error::Cancelled);
         }
+        // Leave the host time to deliver an error instead of losing all tabs
+        // if a long-running capture approaches its hard execution deadline.
+        if host::call_budget().interrupt_ms < 350 {
+            return Err("Git is taking too long. Retry or choose a closer base branch.".into());
+        }
         let options = host::ProcessOptions {
             max_output_bytes: Some(OUTPUT_LIMIT),
             ..Default::default()
@@ -111,6 +116,12 @@ impl<'a> Git<'a> {
             "-c",
             "core.fsmonitor=false",
             "-c",
+            "core.hooksPath=/dev/null",
+            "-c",
+            "maintenance.auto=false",
+            "-c",
+            "gc.auto=0",
+            "-c",
             "core.untrackedCache=false",
             "-c",
             "core.quotePath=false",
@@ -142,6 +153,9 @@ impl<'a> Git<'a> {
             return Ok(out);
         }
         let detail: String = out.stderr.trim().chars().take(320).collect();
+        if detail.contains("--no-lazy-fetch") {
+            return Err("Code Diff Inbox requires Git 2.45 or newer.".into());
+        }
         Err(format!("git {} failed. {detail}", args[0]).into())
     }
 
@@ -299,7 +313,7 @@ impl<'a> Git<'a> {
         if !nonzero(base) || !nonzero(head) {
             return Err("Invalid Git commit.".into());
         }
-        let id = self.read(&["merge-base", base, head])?;
+        let id = self.output(&["merge-base", base, head], &[0, 1])?.stdout;
         if !nonzero(id.trim()) {
             return Err("No common commit. Check the base branch and shallow history.".into());
         }

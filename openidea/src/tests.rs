@@ -100,6 +100,10 @@ impl Runner for Repo {
             "--no-optional-locks",
             "--no-lazy-fetch",
             "--no-replace-objects",
+            "core.hooksPath=/dev/null",
+            "core.fsmonitor=false",
+            "maintenance.auto=false",
+            "gc.auto=0",
         ] {
             assert!(command.args.iter().any(|a| a == flag));
         }
@@ -403,7 +407,8 @@ fn progress_advances_within_the_filter_and_follows_only_unchanged_pairs() {
     let c = review.comparison(2).to_owned();
     review.toggle(&c).unwrap();
     assert_eq!(review.current().unwrap().path, "src/pkg/b.rs");
-    review.toggle(&review.comparison(1).to_owned()).unwrap();
+    let b = review.comparison(1).to_owned();
+    review.toggle(&b).unwrap();
     assert!(review.visible.is_empty());
     assert!(review.current().is_none());
     assert_eq!(review.reviewed(), 3);
@@ -446,8 +451,54 @@ fn search_finds_the_old_name_and_committed_history_uses_a_pinned_pair() {
     r.search("SRC/A");
     assert_eq!(r.current().unwrap().path, "moved");
     assert_eq!(r.by_row(r.row_key(0)), Some(0));
-    r.toggle(&r.comparison(0).to_owned()).unwrap();
+    let moved = r.comparison(0).to_owned();
+    r.toggle(&moved).unwrap();
     assert_eq!(r.reviewed(), 1);
     r.reset();
     assert_eq!(r.reviewed(), 0);
+}
+
+#[test]
+fn unrelated_histories_warn_instead_of_showing_an_empty_review() {
+    let repo = Repo::new();
+    repo.cmd(&["switch", "-q", "--orphan", "island"]);
+    repo.write("new", "first commit");
+    repo.commit("unrelated");
+    let git = repo.git();
+    let result = git.merge_base(&git.resolve("main").unwrap().oid, &git.head().unwrap());
+    assert!(matches!(result, Err(Error::Failed(msg)) if msg.contains("No common commit")));
+}
+
+#[test]
+fn index_only_changes_and_conflicts_are_read_from_the_right_side() {
+    let repo = Repo::new();
+    repo.write("src/a.txt", "staged only\n");
+    repo.cmd(&["add", "src/a.txt"]);
+    let disk = repo.snapshot(Mode::Disk);
+    assert_eq!(
+        file(&disk, "src/a.txt")
+            .preview(&repo.git())
+            .unwrap()
+            .1
+            .as_deref(),
+        Some("staged only\n")
+    );
+    repo.commit("ours");
+    repo.cmd(&["switch", "-q", "main"]);
+    repo.write("src/a.txt", "main changed\n");
+    repo.commit("theirs");
+    repo.cmd(&["switch", "-q", "feature"]);
+    let merge = git_at(&repo.root, &["merge", "--no-edit", "main"])
+        .output()
+        .unwrap();
+    assert_eq!(merge.status.code(), Some(1));
+    let index = fs::read(repo.root.join(".git/index")).unwrap();
+    let disk = repo.snapshot(Mode::Disk);
+    let conflict = file(&disk, "src/a.txt");
+    assert_eq!(conflict.status, "conflicted");
+    assert_eq!(
+        conflict.preview(&repo.git()).unwrap().1.unwrap(),
+        fs::read_to_string(repo.root.join("src/a.txt")).unwrap()
+    );
+    assert_eq!(fs::read(repo.root.join(".git/index")).unwrap(), index);
 }
